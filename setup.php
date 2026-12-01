@@ -4,7 +4,7 @@
  * MailManager — Plugin GLPI 11 de gestion des boîtes mail et serveurs mail
  */
 
-define('PLUGIN_MAILMANAGER_VERSION', '0.2.13');
+define('PLUGIN_MAILMANAGER_VERSION', '0.3.0');
 define('PLUGIN_MAILMANAGER_MIN_GLPI', '11.0.0');
 define('PLUGIN_MAILMANAGER_MAX_GLPI', '12.0.0');
 
@@ -29,6 +29,9 @@ function plugin_init_mailmanager(): void
     $PLUGIN_HOOKS[Hooks::MENU_TOADD]['mailmanager'] = [
         Menu::MENU_SECTOR => [Menu::class],
     ];
+
+    // Placement du menu « Gestion Mails » juste après « Gestion » (et les éventuels « Gestion … »)
+    $PLUGIN_HOOKS[Hooks::POST_INIT]['mailmanager'] = 'plugin_mailmanager_post_init';
 
     // Actions massives
     $PLUGIN_HOOKS[Hooks::USE_MASSIVE_ACTION]['mailmanager'] = 1;
@@ -64,6 +67,51 @@ function plugin_init_mailmanager(): void
         $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/help.fix.js';
         $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/mailserver.form.js';
     }
+}
+
+/**
+ * Place le menu principal du plugin juste sous le dernier menu « Gestion … » (menu natif
+ * « Gestion » + menus d'autres plugins dont le titre commence par « Gestion »).
+ * GLPI n'offre aucun réglage d'ordre : le menu est reconstruit à chaque connexion, on
+ * l'ordonne donc une fois par session (marqueur dans l'entrée du menu).
+ */
+function plugin_mailmanager_post_init(): void
+{
+    if (!Session::getLoginUserID()) {
+        return;
+    }
+    $key  = Menu::MENU_SECTOR;
+    $menu = Html::generateMenuSession();
+    if (!isset($menu[$key]) || !empty($menu[$key]['mailmanager_placed'])) {
+        return;
+    }
+
+    $last = null;
+    foreach ($menu as $k => $entry) {
+        if ($k === $key) {
+            continue;
+        }
+        $title = mb_strtolower(trim((string) ($entry['title'] ?? '')));
+        if ($k === 'management' || str_starts_with($title, 'gestion')) {
+            $last = $k;
+        }
+    }
+    if ($last === null) {
+        return;
+    }
+
+    $mine = $menu[$key];
+    $mine['mailmanager_placed'] = true;
+    unset($menu[$key]);
+
+    $ordered = [];
+    foreach ($menu as $k => $entry) {
+        $ordered[$k] = $entry;
+        if ($k === $last) {
+            $ordered[$key] = $mine;
+        }
+    }
+    $_SESSION['glpimenu'] = $ordered;
 }
 
 function plugin_version_mailmanager(): array

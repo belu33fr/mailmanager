@@ -183,44 +183,143 @@
     }
 
     
+    // Mot de passe identique : visible pour SMTP seulement, forcé pour Exchange / MS365
     function initParams() {
         var wrap = document.getElementById('mm-params');
         if (!wrap || wrap.dataset.mmInit === '1') return;
         wrap.dataset.mmInit = '1';
-        var ports = {}, pwTypes = [];
-        try { ports = JSON.parse(wrap.getAttribute('data-ports') || '{}'); } catch (e) { /* ignore */ }
+        var pwTypes = [];
         try { pwTypes = JSON.parse(wrap.getAttribute('data-pwtypes') || '[]'); } catch (e) { /* ignore */ }
         var typeSel = document.getElementById('mm-server-type');
-        var enc  = document.getElementById('mm-encryption');
-        var port = document.getElementById('mm-port');
-        var net  = document.getElementById('mm-network-fields');
-        var none = document.getElementById('mm-network-none');
-        var pw   = document.getElementById('mm-password-in-out-section');
+        var pw = document.getElementById('mm-password-in-out-section');
         var type = wrap.getAttribute('data-type');
-
         function applyType() {
-            var fixed = (type === 'exchange' || type === 'ms365');
-            if (net)  net.style.display  = fixed ? 'none' : '';
-            if (none) none.style.display = fixed ? '' : 'none';
-            if (pw)   pw.style.display   = pwTypes.indexOf(type) >= 0 ? '' : 'none';
-            // Exchange / MS365 : une seule identité entrée/sortie => case masquée et cochée
-            if (fixed) {
+            if (pw) pw.style.display = pwTypes.indexOf(type) >= 0 ? '' : 'none';
+            if (type === 'exchange' || type === 'ms365') {
                 var cb = document.querySelector('input[type="checkbox"][name="password_in_out"]');
                 if (cb) cb.checked = true;
             }
         }
-        function applyPort() {
-            if (enc && port && ports[type] && ports[type][enc.value]) { port.value = ports[type][enc.value]; }
-        }
         if (typeSel) {
             type = typeSel.value;
-            typeSel.addEventListener('change', function () { type = typeSel.value; applyType(); applyPort(); });
+            typeSel.addEventListener('change', function () { type = typeSel.value; applyType(); });
         }
-        if (enc) enc.addEventListener('change', applyPort);
         applyType();
     }
 
-    function tryInit() { initDomains(); initTechContact(); initParams(); }
+    // Liste des protocoles du serveur : ajout / sélection / paramètres / suppression
+    function initProtocols() {
+        var root = document.getElementById('mm-protocols');
+        if (!root || root.dataset.mmInit === '1') return;
+        root.dataset.mmInit = '1';
+
+        var cfg = {};
+        try { cfg = JSON.parse(root.getAttribute('data-config') || '{}'); } catch (e) { cfg = {}; }
+        var catalog = cfg.catalog || {}, encLabels = cfg.encLabels || {};
+        var list    = [].concat(cfg.current || []);
+        var elList = document.getElementById('mm-proto-list');
+        var elAvail = document.getElementById('mm-proto-avail');
+        var elAdd = document.getElementById('mm-proto-add');
+        var elHint = document.getElementById('mm-proto-hint');
+        var elJson = document.getElementById('mm-proto-json');
+        var elEmpty = document.getElementById('mm-proto-empty');
+        var elDetail = document.getElementById('mm-proto-detail');
+        var elTitle = document.getElementById('mm-proto-title');
+        var elActive = document.getElementById('mm-proto-active');
+        var elEnc = document.getElementById('mm-proto-enc');
+        var elPort = document.getElementById('mm-proto-port');
+        var elDel = document.getElementById('mm-proto-del');
+        var selected = null;
+
+        function serverType() {
+            var sel = document.getElementById('mm-server-type');
+            return sel ? sel.value : (document.getElementById('mm-params') || {}).dataset.type;
+        }
+        function label(p) { return (catalog[p] && catalog[p].label) || p; }
+        function find(p) { for (var i = 0; i < list.length; i++) { if (list[i].protocol === p) return list[i]; } return null; }
+        function summary(r) {
+            return label(r.protocol) + ' — ' + r.port + ' (' + (encLabels[r.encryption] || r.encryption) + ')' + (r.is_active ? '' : ' — inactif');
+        }
+        function sync() { elJson.value = JSON.stringify(list); }
+
+        function renderList() {
+            elList.innerHTML = '';
+            list.forEach(function (r) {
+                var o = document.createElement('option');
+                o.value = r.protocol; o.textContent = summary(r);
+                if (r.protocol === selected) o.selected = true;
+                elList.appendChild(o);
+            });
+            sync();
+        }
+        function renderAvail() {
+            var allowed = [].concat(cfg.base || []);
+            var extra = (cfg.extra || {})[serverType()] || [];
+            allowed = allowed.concat(extra);
+            elAvail.innerHTML = '';
+            allowed.forEach(function (p) {
+                if (find(p)) return;
+                var o = document.createElement('option');
+                o.value = p; o.textContent = label(p);
+                elAvail.appendChild(o);
+            });
+            var none = !elAvail.options.length;
+            elAvail.disabled = none; elAdd.disabled = none;
+            elHint.textContent = (extra.length ? '' : '') + (none ? 'Tous les protocoles disponibles sont déjà dans la liste.' : '');
+        }
+        function renderDetail() {
+            var r = selected ? find(selected) : null;
+            elEmpty.style.display  = r ? 'none' : '';
+            elDetail.style.display = r ? '' : 'none';
+            if (!r) return;
+            elTitle.textContent = label(r.protocol);
+            elActive.checked = !!r.is_active;
+            elEnc.innerHTML = '';
+            Object.keys((catalog[r.protocol] || {}).ports || {}).forEach(function (enc) {
+                var o = document.createElement('option');
+                o.value = enc; o.textContent = encLabels[enc] || enc;
+                if (enc === r.encryption) o.selected = true;
+                elEnc.appendChild(o);
+            });
+            elPort.value = r.port;
+        }
+        function refresh() { renderList(); renderAvail(); renderDetail(); }
+
+        elAdd.addEventListener('click', function () {
+            var p = elAvail.value;
+            if (!p || find(p)) return;
+            var ports = (catalog[p] || {}).ports || {};
+            var enc = ports.ssl_tls ? 'ssl_tls' : Object.keys(ports)[0];
+            list.push({ protocol: p, encryption: enc, port: ports[enc] || 0, is_active: 1 });
+            selected = p;
+            refresh();
+        });
+        elList.addEventListener('change', function () { selected = elList.value || null; renderDetail(); });
+        elDel.addEventListener('click', function () {
+            if (!selected) return;
+            list = list.filter(function (r) { return r.protocol !== selected; });
+            selected = null;
+            refresh();
+        });
+        elActive.addEventListener('change', function () {
+            var r = find(selected); if (r) { r.is_active = elActive.checked ? 1 : 0; renderList(); }
+        });
+        elEnc.addEventListener('change', function () {
+            var r = find(selected); if (!r) return;
+            r.encryption = elEnc.value;
+            var def = ((catalog[r.protocol] || {}).ports || {})[r.encryption];
+            if (def) { r.port = def; elPort.value = def; }
+            renderList();
+        });
+        elPort.addEventListener('input', function () {
+            var r = find(selected); if (r) { r.port = parseInt(elPort.value, 10) || 0; renderList(); }
+        });
+        var typeSel = document.getElementById('mm-server-type');
+        if (typeSel) typeSel.addEventListener('change', renderAvail);
+        refresh();
+    }
+
+    function tryInit() { initDomains(); initTechContact(); initParams(); initProtocols(); }
     tryInit();
     document.addEventListener('DOMContentLoaded', tryInit);
     if (window.MutationObserver) {

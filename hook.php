@@ -3,6 +3,7 @@
 use GlpiPlugin\Mailmanager\MailServer;
 use GlpiPlugin\Mailmanager\MailObject;
 use GlpiPlugin\Mailmanager\MailServerDomain;
+use GlpiPlugin\Mailmanager\MailServerProtocol;
 use GlpiPlugin\Mailmanager\MailObjectRelation;
 use GlpiPlugin\Mailmanager\Right;
 use GlpiPlugin\Mailmanager\Config;
@@ -69,6 +70,27 @@ function plugin_mailmanager_install(): bool
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `uniq_server_domain` (`mailservers_id`, `domains_id`),
                 KEY `domains_id` (`domains_id`)
+            ) ENGINE=InnoDB
+            DEFAULT CHARSET={$default_charset}
+            COLLATE={$default_collation}
+        ");
+    }
+
+    // ----------------------------------------------------------------
+    // Table des protocoles d'un serveur (paramètres propres à chaque protocole)
+    // ----------------------------------------------------------------
+    $table = MailServerProtocol::getTable();
+    if (!$DB->tableExists($table)) {
+        $DB->doQuery("
+            CREATE TABLE `$table` (
+                `id`             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `mailservers_id` INT UNSIGNED NOT NULL,
+                `protocol`       VARCHAR(20) NOT NULL DEFAULT '',
+                `encryption`     VARCHAR(20) NOT NULL DEFAULT 'ssl_tls',
+                `port`           INT UNSIGNED NOT NULL DEFAULT 0,
+                `is_active`      TINYINT NOT NULL DEFAULT 1,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uniq_server_protocol` (`mailservers_id`, `protocol`)
             ) ENGINE=InnoDB
             DEFAULT CHARSET={$default_charset}
             COLLATE={$default_collation}
@@ -191,6 +213,7 @@ function plugin_mailmanager_uninstall(): bool
         MailObjectRelation::getTable(),
         MailObject::getTable(),
         MailServerDomain::getTable(),
+        MailServerProtocol::getTable(),
         MailServer::getTable(),
         Config::getTable(),
     ];

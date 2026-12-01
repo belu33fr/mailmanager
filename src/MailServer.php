@@ -303,6 +303,10 @@ class MailServer extends CommonDBTM
         if (isset($_POST['_linked_domains_defined']) && (int) ($input['id'] ?? 0) > 0) {
             $this->saveDomainLinks((int) $input['id']);
         }
+        if (isset($_POST['_protocols_defined']) && (int) ($input['id'] ?? 0) > 0) {
+            $rows = json_decode((string) ($_POST['_protocols_json'] ?? '[]'), true);
+            MailServerProtocol::syncForServer((int) $input['id'], is_array($rows) ? $rows : []);
+        }
         return $this->forceSharedIdentity($input);
     }
 
@@ -336,6 +340,12 @@ class MailServer extends CommonDBTM
     public function post_addItem()
     {
         $this->saveDomainLinks((int)$this->fields['id']);
+    }
+
+    public function post_purgeItem()
+    {
+        MailServerProtocol::deleteAllForServer((int) $this->fields['id']);
+        MailServerDomain::syncForServer((int) $this->fields['id'], []);
     }
 
     private function saveDomainLinks(int $serverId): void

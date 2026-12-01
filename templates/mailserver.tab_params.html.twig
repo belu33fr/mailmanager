@@ -1,4 +1,5 @@
 {% import "components/form/fields_macros.html.twig" as fields %}
+{% import '@mailmanager/mailserver.macros.html.twig' as mm %}
 {% if canedit %}
 <form method="post" action="{{ form_url }}">
     <input type="hidden" name="id" value="{{ item.fields['id'] }}" />
@@ -8,27 +9,46 @@
 <div class="row flex-row">
 {% include '@mailmanager/mailserver.part_server.html.twig' %}
 
-{% set fixed_net = item.fields['server_type'] in ['exchange', 'ms365'] %}
-<div id="mm-params" class="col-12" data-type="{{ item.fields['server_type'] }}" data-ports='{{ default_ports|raw }}' data-pwtypes='{{ password_in_out_types|json_encode|raw }}'>
-    <div id="mm-network-none" class="text-muted mb-2 ms-3" style="{{ fixed_net ? '' : 'display:none' }}">
-        <i class="ti ti-info-circle me-1"></i>{{ __('Exchange et MS365 : le chiffrement et le port sont imposés par le service, rien à paramétrer.', 'mailmanager') }}
-    </div>
-    <div id="mm-network-fields" style="{{ fixed_net ? 'display:none' : '' }}">
-        <div class="row flex-row">
-            {% set enc_select %}
-            <select name="encryption" id="mm-encryption" class="form-select">
-                {% for enc, label in encryptions %}
-                    <option value="{{ enc }}" {% if item.fields['encryption'] == enc %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            {% endset %}
-            {{ fields.field('encryption', enc_select, __('Chiffrement', 'mailmanager')) }}
+<div id="mm-params" class="col-12 p-0" data-type="{{ item.fields['server_type'] }}" data-pwtypes='{{ password_in_out_types|json_encode|raw }}'></div>
 
-            {{ fields.numberField('port', item.fields['port'] ?? 0, __('Port', 'mailmanager'), {
-                'min': 1, 'max': 65535,
-                'id': 'mm-port',
-                'helper': __('Laissez 0 pour utiliser le port par défaut du type/chiffrement', 'mailmanager')
-            }) }}
+{{ mm.section(__('Protocoles pris en charge', 'mailmanager'), 'ti ti-plug') }}
+<div id="mm-protocols" class="col-12 mb-3" data-config="{{ protocols_json|e('html_attr') }}">
+    <input type="hidden" name="_protocols_defined" value="1" />
+    <input type="hidden" name="_protocols_json" id="mm-proto-json" value="[]" />
+    <div class="row">
+        <div class="col-md-5 mb-2">
+            <label class="form-label" for="mm-proto-list">{{ __('Protocoles du serveur', 'mailmanager') }}</label>
+            <select id="mm-proto-list" class="form-select" size="6" style="min-height:140px"></select>
+            <div class="input-group mt-2">
+                <select id="mm-proto-avail" class="form-select"></select>
+                <button type="button" id="mm-proto-add" class="btn btn-primary">
+                    <i class="ti ti-plus me-1"></i>{{ __('Ajout', 'mailmanager') }}
+                </button>
+            </div>
+            <small class="text-muted d-block mt-1" id="mm-proto-hint"></small>
+        </div>
+        <div class="col-md-7 mb-2">
+            <div id="mm-proto-empty" class="text-muted pt-4">
+                <i class="ti ti-info-circle me-1"></i>{{ __('Sélectionnez un protocole dans la liste pour voir et modifier ses paramètres.', 'mailmanager') }}
+            </div>
+            <div id="mm-proto-detail" style="display:none">
+                <div class="fw-bold mb-3 fs-4" id="mm-proto-title"></div>
+                <div class="mb-3 form-check">
+                    <input type="checkbox" class="form-check-input" id="mm-proto-active" />
+                    <label class="form-check-label" for="mm-proto-active">{{ __('Actif', 'mailmanager') }}</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mm-proto-enc">{{ __('Chiffrement', 'mailmanager') }}</label>
+                    <select id="mm-proto-enc" class="form-select"></select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="mm-proto-port">{{ __('Port', 'mailmanager') }}</label>
+                    <input type="number" min="1" max="65535" id="mm-proto-port" class="form-control" />
+                </div>
+                <button type="button" id="mm-proto-del" class="btn btn-primary">
+                    <i class="ti ti-trash me-1"></i>{{ __('Supprime', 'mailmanager') }}
+                </button>
+            </div>
         </div>
     </div>
 </div>
