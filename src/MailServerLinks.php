@@ -40,7 +40,16 @@ class MailServerLinks extends CommonGLPI
             foreach (\Link::getLinksDataForItem($item) as $data) {
                 foreach (\Link::getAllLinksFor($item, $data) as $url) {
                     // getAllLinksFor() renvoie déjà un lien <a> HTML correctement échappé par GLPI
-                    $external[] = ['html' => (string) $url];
+                    $lnk = new \Link();
+                    $lid = (int) ($data['id'] ?? 0);
+                    $canPurge = $lid > 0 && $lnk->getFromDB($lid) && $lnk->can($lid, PURGE);
+                    $canEdit  = $lid > 0 && $lnk->can($lid, UPDATE);
+                    $external[] = [
+                        'html'       => (string) $url,
+                        'id'         => $lid,
+                        'can_delete' => $canPurge,
+                        'edit_url'   => $canEdit ? \Link::getFormURLWithID($lid) : '',
+                    ];
                 }
             }
         }
@@ -70,6 +79,7 @@ class MailServerLinks extends CommonGLPI
             'can_add'   => \ManualLink::canCreate() && $item->canUpdateItem(),
             'add_url'   => \ManualLink::getFormURL() . '?itemtype=' . urlencode($item::getType()) . '&items_id=' . (int) $item->getID(),
             'form_url'  => \ManualLink::getFormURL(),
+            'link_form_url' => \Link::getFormURL(),
         ]);
         return true;
     }
