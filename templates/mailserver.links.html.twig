@@ -28,12 +28,7 @@
                     <a href="{{ l.edit_url }}" class="btn btn-sm btn-ghost-secondary" title="{{ __('Modifier', 'mailmanager') }}"><i class="ti ti-edit"></i></a>
                     {% endif %}
                     {% if l.can_delete %}
-                    <form method="post" action="{{ form_url }}" class="d-inline mm-link-del-form" data-confirm="{{ __('Supprimer définitivement ce lien local ?', 'mailmanager') }}">
-                        <input type="hidden" name="id" value="{{ l.id }}" />
-                        <input type="hidden" name="purge" value="1" />
-                        <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
-                        <button type="submit" class="btn btn-sm btn-ghost-danger" title="{{ __('Supprimer', 'mailmanager') }}"><i class="ti ti-trash"></i></button>
-                    </form>
+                    <button type="button" class="btn btn-sm btn-ghost-danger mm-link-del-btn" data-action="{{ form_url }}" data-id="{{ l.id }}" data-confirm="{{ __('Supprimer définitivement ce lien local ?', 'mailmanager') }}" title="{{ __('Supprimer', 'mailmanager') }}"><i class="ti ti-trash"></i></button>
                     {% endif %}
                 </td>
             </tr>
@@ -48,12 +43,7 @@
                     <a href="{{ l.edit_url }}" class="btn btn-sm btn-ghost-secondary" title="{{ __('Modifier', 'mailmanager') }}"><i class="ti ti-edit"></i></a>
                     {% endif %}
                     {% if l.can_delete %}
-                    <form method="post" action="{{ link_form_url }}" class="d-inline mm-link-del-form" data-confirm="{{ __('Supprimer définitivement ce lien externe ? Il disparaîtra aussi pour tous les autres éléments qui l\'utilisent.', 'mailmanager') }}">
-                        <input type="hidden" name="id" value="{{ l.id }}" />
-                        <input type="hidden" name="purge" value="1" />
-                        <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
-                        <button type="submit" class="btn btn-sm btn-ghost-danger" title="{{ __('Supprimer', 'mailmanager') }}"><i class="ti ti-trash"></i></button>
-                    </form>
+                    <button type="button" class="btn btn-sm btn-ghost-danger mm-link-del-btn" data-action="{{ link_form_url }}" data-id="{{ l.id }}" data-confirm="{{ __('Supprimer définitivement ce lien externe ? Il disparaîtra aussi pour tous les autres éléments qui l\'utilisent.', 'mailmanager') }}" title="{{ __('Supprimer', 'mailmanager') }}"><i class="ti ti-trash"></i></button>
                     {% endif %}
                 </td>
             </tr>

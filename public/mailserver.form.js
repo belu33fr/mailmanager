@@ -91,16 +91,17 @@
             document.addEventListener('dblclick', function (e) {
                 if (e.target.closest && e.target.closest('#mm-dom-selected')) window.mmDomActions.remove();
             });
-            document.addEventListener('submit', function (e) {
-            var f = e.target;
-            if (!f || !f.classList || !f.classList.contains('mm-link-del-form')) return;
+            document.addEventListener('click', function (e) {
+            var f = e.target.closest ? e.target.closest('.mm-link-del-btn') : null;
+            if (!f) return;
             e.preventDefault();
+            e.stopPropagation();
             if (!window.confirm(f.getAttribute('data-confirm') || 'Supprimer ce lien ?')) return;
             var meta = document.querySelector('meta[property="glpi:csrf_token"]');
-            var id = f.querySelector('input[name="id"]').value;
-            var btn = f.querySelector('button');
+            var id = f.getAttribute('data-id');
+            var btn = f;
             if (btn) btn.disabled = true;
-            fetch(f.getAttribute('action'), {
+            fetch(f.getAttribute('data-action'), {
                 method: 'POST',
                 credentials: 'same-origin',
                 redirect: 'manual',
@@ -110,9 +111,10 @@
                     'X-Requested-With': 'XMLHttpRequest'
                 },
                 body: new URLSearchParams({ id: id, purge: '1' }).toString()
-            }).then(function () {
+            }).then(function (r) {
+                if (r && !r.ok && r.type !== 'opaqueredirect') { throw new Error('http ' + r.status); }
                 // on reste sur la fiche : retrait de la ligne, puis mise à jour de la liste Webmail
-                var isManual = /manuallink/i.test(f.getAttribute('action') || '');
+                var isManual = /manuallink/i.test(f.getAttribute('data-action') || '');
                 var tr = f.closest('tr');
                 if (tr) tr.remove();
                 if (!isManual) {
