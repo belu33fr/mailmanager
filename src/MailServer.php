@@ -245,7 +245,7 @@ class MailServer extends CommonDBTM
     // Helpers
     // ------------------------------------------------------------------
 
-    /** URL résolue d'un lien externe pour ce serveur (champs du serveur utilisables dans le lien). */
+    /** URL résolue d'un lien externe (dynamique) pour ce serveur (champs du serveur utilisables dans le lien). */
     public function resolveLinkUrl(int $linkId): string
     {
         if ($linkId <= 0 || $this->isNewItem()) {
@@ -258,6 +258,43 @@ class MailServer extends CommonDBTM
         $urls  = \Link::generateLinkContents($link->fields['link'], $this, true);
         $first = is_array($urls) ? reset($urls) : $urls;
         return is_string($first) ? trim($first) : '';
+    }
+
+    /** URL d'un lien local (ManualLink) rattaché à ce serveur. */
+    public function resolveManualLinkUrl(int $id): string
+    {
+        if ($id <= 0 || $this->isNewItem()) {
+            return '';
+        }
+        $ml = new \ManualLink();
+        if (!$ml->getFromDB($id) || $ml->fields['itemtype'] !== self::class || (int) $ml->fields['items_id'] !== (int) $this->getID()) {
+            return '';
+        }
+        return (string) ($ml->fields['url'] ?? '');
+    }
+
+    /** Référence « l:ID » (lien dynamique) ou « m:ID » (lien local) -> URL. */
+    public function resolveWebmailRef(string $ref): string
+    {
+        if (preg_match('/^([lm]):(\d+)$/', $ref, $m)) {
+            return $m[1] === 'l' ? $this->resolveLinkUrl((int) $m[2]) : $this->resolveManualLinkUrl((int) $m[2]);
+        }
+        return '';
+    }
+
+    /** Traduit la valeur « webmail_ref » du formulaire vers les deux colonnes. */
+    private function applyWebmailRef(array $input): array
+    {
+        if (array_key_exists('webmail_ref', $input)) {
+            $ref = (string) $input['webmail_ref'];
+            unset($input['webmail_ref']);
+            $input['links_id_webmail']       = 0;
+            $input['manuallinks_id_webmail'] = 0;
+            if (preg_match('/^([lm]):(\d+)$/', $ref, $m)) {
+                $input[$m[1] === 'l' ? 'links_id_webmail' : 'manuallinks_id_webmail'] = (int) $m[2];
+            }
+        }
+        return $input;
     }
 
     /**
@@ -275,6 +312,7 @@ class MailServer extends CommonDBTM
             $tied[] = (int) $r['links_id'];
         }
         $current = (int) ($this->fields['links_id_webmail'] ?? 0);
+        $curMan  = (int) ($this->fields['manuallinks_id_webmail'] ?? 0);
 
         // Liens proposés : ceux associés au type Serveur mail (tous les liens s'il n'y en a aucun)
         $where = getEntitiesRestrictCriteria('glpi_links', '', '', true);
@@ -301,10 +339,20 @@ class MailServer extends CommonDBTM
             $completions[] = ['name' => 'item.' . $f['Field'], 'type' => 'Variable'];
         }
 
+        $manual = [];
+        if (!$this->isNewItem()) {
+            foreach (\ManualLink::getForItem($this) as $row) {
+                $manual[] = ['id' => (int) $row['id'], 'name' => (string) ($row['name'] ?: $row['url'])];
+            }
+        }
+        $ref = $curMan > 0 ? 'm:' . $curMan : ($current > 0 ? 'l:' . $current : '');
+
         return [
             'links'       => $links,
-            'url'         => $this->resolveLinkUrl($current),
-            'can_create'  => \Link::canCreate(),
+            'manual'      => $manual,
+            'ref'         => $ref,
+            'url'         => $this->resolveWebmailRef($ref),
+            'can_create'  => !$this->isNewItem() && \ManualLink::canCreate() && $this->canUpdateItem(),
             'item_id'     => (int) ($this->fields['id'] ?? 0),
             'completions' => $completions,
         ];
@@ -350,6 +398,7 @@ class MailServer extends CommonDBTM
         if ((int) ($input['users_id_tech'] ?? 0) <= 0) {
             return $this->refuseMissingTechContact();
         }
+        $input = $this->applyWebmailRef($input);
         return $this->forceSharedIdentity($input);
     }
 
@@ -359,6 +408,7 @@ class MailServer extends CommonDBTM
         if ($input === false) {
             return false;
         }
+        $input = $this->applyWebmailRef($input);
         // Mise à jour partielle (action de masse, etc.) : on ne contrôle que si le champ est envoyé
         if (array_key_exists('users_id_tech', $input) && (int) $input['users_id_tech'] <= 0) {
             return $this->refuseMissingTechContact();

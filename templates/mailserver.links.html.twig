@@ -1,7 +1,13 @@
+<script>window.mailmanagerServer = window.mailmanagerServer || { ajaxUrl: '{{ ajax_url }}' };</script>
 <div class="card-body">
-    {% if can_add %}
-    <div class="mb-3">
+    {% if can_add or can_add_ext %}
+    <div class="mb-3 d-flex flex-wrap gap-2">
+        {% if can_add %}
         <a class="btn btn-primary" href="{{ add_url }}"><i class="ti ti-plus me-1"></i>{{ __('Ajouter un lien local', 'mailmanager') }}</a>
+        {% endif %}
+        {% if can_add_ext %}
+        <button type="button" class="btn btn-primary" id="mm-extlink-open" title="{{ __('Serveur Mail: Configurer', 'mailmanager') }}"><i class="ti ti-plus me-1"></i>{{ __('Ajouter un lien externe', 'mailmanager') }}</button>
+        {% endif %}
     </div>
     {% endif %}
 
@@ -52,3 +58,26 @@
     </table>
     {% endif %}
 </div>
+
+{% if can_add_ext %}
+<div class="modal fade" id="mm-extlink-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="ti ti-link me-2"></i>{{ __('Nouveau lien externe', 'mailmanager') }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Fermer', 'mailmanager') }}"></button>
+            </div>
+            <div class="modal-body">
+                <div id="mm-xl-error" class="alert alert-danger" style="display:none"></div>
+                <div class="mb-2"><label class="form-label" for="mm-xl-name">{{ __('Nom', 'mailmanager') }}</label><input type="text" class="form-control" id="mm-xl-name" autocomplete="off" /></div>
+                <div class="mb-2"><label class="form-label" for="mm-xl-link">{{ __('Lien', 'mailmanager') }}</label><input type="text" class="form-control" id="mm-xl-link" autocomplete="off" placeholder="https://{{ '{{ item.fqdn }}' }}/owa" /></div>
+                <small class="text-muted">{{ __('Lien dynamique : les champs du serveur sont utilisables, par exemple https://{{ item.fqdn }}/owa. Il est associé au type « Serveur mail » et disponible pour tous les serveurs.', 'mailmanager') }}</small>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('Annuler', 'mailmanager') }}</button>
+                <button type="button" class="btn btn-primary" id="mm-xl-save"><i class="ti ti-device-floppy me-1"></i>{{ __('Créer', 'mailmanager') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}

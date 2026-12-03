@@ -369,9 +369,9 @@
             if (copyBtn) { copyBtn.style.display = url ? '' : 'none'; }
         }
         function refreshUrl() {
-            var id = select ? parseInt(select.value, 10) || 0 : 0;
-            if (!itemId || !id || !getData().ajaxUrl) { showUrl(''); return; }
-            fetch(getData().ajaxUrl + '?action=link_url&items_id=' + itemId + '&links_id=' + id, { credentials: 'same-origin' })
+            var ref = select ? select.value : '';
+            if (!itemId || !ref || !getData().ajaxUrl) { showUrl(''); return; }
+            fetch(getData().ajaxUrl + '?action=link_url&items_id=' + itemId + '&ref=' + encodeURIComponent(ref), { credentials: 'same-origin' })
                 .then(function (r) { return r.json(); })
                 .then(function (d) { showUrl(d && d.url); })
                 .catch(function () { /* silencieux */ });
@@ -398,35 +398,9 @@
         var modal = new bootstrap.Modal(modalEl, { backdrop: 'static' });
         var nameEl = document.getElementById('mm-lc-name');
         var linkEl = document.getElementById('mm-lc-link');
-        var editor = null, editorTried = false;
-        function getLink() { return editor ? editor.getValue() : (linkEl.value || ''); }
-        function setLink(v) { if (editor) { editor.setValue(v); } else { linkEl.value = v; } }
-        function ensureEditor() {
-            if (editorTried) return;
-            editorTried = true;
-            var comp = [];
-            try { comp = JSON.parse(linkEl.getAttribute('data-completions') || '[]'); } catch (e) { comp = []; }
-            if (!window.GLPI || !window.GLPI.Monaco) { fallbackInput(); return; }
-            window.GLPI.Monaco.createEditor('mm-lc-link', 'twig', '', comp, window.GLPI.Monaco.getSingleLineEditorOptions())
-                .then(function () {
-                    var eds = window.monaco.editor.getEditors().filter(function (e) { return e._domElement && e._domElement.id === 'mm-lc-link'; });
-                    if (eds.length) { editor = eds[0]; } else { fallbackInput(); }
-                }).catch(fallbackInput);
-        }
-        function fallbackInput() {
-            linkEl.innerHTML = '';
-            var inp = document.createElement('input');
-            inp.type = 'text'; inp.className = 'form-control'; inp.style.height = '100%';
-            linkEl.appendChild(inp);
-            linkEl = inp;
-        }
-        var errEl = document.getElementById('mm-lc-error');
-        var saveBtn = document.getElementById('mm-lc-save');
-
         btn.addEventListener('click', function () {
-            nameEl.value = ''; setLink(''); errEl.style.display = 'none';
+            nameEl.value = ''; linkEl.value = ''; errEl.style.display = 'none';
             modal.show();
-            ensureEditor();
             setTimeout(function () { nameEl.focus(); }, 300);
         });
         saveBtn.addEventListener('click', function () {
@@ -440,7 +414,7 @@
                     'X-Glpi-Csrf-Token': csrf(),
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: new URLSearchParams({ action: 'link_create', name: nameEl.value, link: getLink() }).toString()
+                body: new URLSearchParams({ action: 'link_create', name: nameEl.value, link: linkEl.value, items_id: String(itemId) }).toString()
             }).then(function (r) { return r.json(); }).then(function (d) {
                 saveBtn.disabled = false;
                 if (!d || !d.id) {
@@ -449,8 +423,11 @@
                     return;
                 }
                 if (select) {
-                    select.add(new Option(d.name, d.id, true, true));
-                    if (window.jQuery) { window.jQuery(select).trigger('change'); }
+                    var grp = document.getElementById('mm-webmail-manual-group') || select;
+                    var opt = new Option(d.name, d.ref, true, true);
+                    grp.appendChild(opt);
+                    select.value = d.ref;
+                    select.dispatchEvent(new Event('change'));
                 }
                 modal.hide();
                 refreshUrl();
@@ -503,6 +480,45 @@
                 f.disabled = false;
                 window.alert('Erreur lors de la suppression');
             });
+        }, true);
+    }
+
+    // Onglet Liens : création rapide d'un lien externe dynamique (modale, rechargement de la fiche ensuite)
+    if (!window.mmExtLinkBound) {
+        window.mmExtLinkBound = true;
+        document.addEventListener('click', function (e) {
+            var t = e.target.closest ? e.target.closest('#mm-extlink-open, #mm-xl-save') : null;
+            if (!t) return;
+            e.preventDefault();
+            var modalEl = document.getElementById('mm-extlink-modal');
+            if (!modalEl || !window.bootstrap) return;
+            var modal = bootstrap.Modal.getOrCreateInstance(modalEl, { backdrop: 'static' });
+            var nameEl = document.getElementById('mm-xl-name');
+            var linkEl = document.getElementById('mm-xl-link');
+            var errEl = document.getElementById('mm-xl-error');
+            if (t.id === 'mm-extlink-open') {
+                nameEl.value = ''; linkEl.value = ''; errEl.style.display = 'none';
+                modal.show();
+                setTimeout(function () { nameEl.focus(); }, 300);
+                return;
+            }
+            var meta = document.querySelector('meta[property="glpi:csrf_token"]');
+            t.disabled = true;
+            fetch(getData().ajaxUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Glpi-Csrf-Token': meta ? meta.getAttribute('content') : '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new URLSearchParams({ action: 'extlink_create', name: nameEl.value, link: linkEl.value }).toString()
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                t.disabled = false;
+                if (!d || !d.id) { errEl.textContent = (d && d.error) || 'Erreur'; errEl.style.display = ''; return; }
+                modal.hide();
+                window.location.reload();
+            }).catch(function () { t.disabled = false; errEl.textContent = 'Erreur réseau'; errEl.style.display = ''; });
         }, true);
     }
 

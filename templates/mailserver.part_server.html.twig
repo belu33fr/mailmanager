@@ -17,25 +17,34 @@
 }) }}
 
 {% set webmail_select %}
-<select name="links_id_webmail" id="mm-webmail-select" class="form-select">
-    <option value="0">-----</option>
-    {% for l in webmail.links %}
-    <option value="{{ l.id }}" {{ l.id == (item.fields['links_id_webmail'] ?? 0) ? 'selected' : '' }}>{{ l.name }}</option>
-    {% endfor %}
+<select name="webmail_ref" id="mm-webmail-select" class="form-select">
+    <option value="">-----</option>
+    {% if webmail.links %}
+    <optgroup label="{{ __('Liens externes (dynamiques)', 'mailmanager') }}">
+        {% for l in webmail.links %}
+        <option value="l:{{ l.id }}" {{ ('l:' ~ l.id) == webmail.ref ? 'selected' : '' }}>{{ l.name }}</option>
+        {% endfor %}
+    </optgroup>
+    {% endif %}
+    <optgroup label="{{ __('Liens locaux', 'mailmanager') }}" id="mm-webmail-manual-group">
+        {% for l in webmail.manual %}
+        <option value="m:{{ l.id }}" {{ ('m:' ~ l.id) == webmail.ref ? 'selected' : '' }}>{{ l.name }}</option>
+        {% endfor %}
+    </optgroup>
 </select>
 <div id="mm-webmail-box" class="mt-2" data-item-id="{{ webmail.item_id }}">
     <div class="d-flex flex-wrap align-items-center gap-2">
         {% if webmail.can_create %}
-        <button type="button" id="mm-link-create" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>{{ __('Nouveau lien', 'mailmanager') }}</button>
+        <button type="button" id="mm-link-create" class="btn btn-sm btn-primary"><i class="ti ti-plus me-1"></i>{{ __('Nouveau lien local', 'mailmanager') }}</button>
         {% endif %}
         <a id="mm-webmail-open" href="{{ webmail.url ?: '#' }}" target="_blank" rel="noopener" class="btn btn-sm btn-primary" style="{{ webmail.url ? '' : 'display:none' }}"><i class="ti ti-external-link me-1"></i>{{ __('Ouvrir le webmail', 'mailmanager') }}</a>
-        <button type="button" id="mm-webmail-copy" class="btn btn-sm btn-outline-secondary" title="{{ __('Copier l\'URL', 'mailmanager') }}" style="{{ webmail.url ? '' : 'display:none' }}"><i class="ti ti-copy"></i></button>
+        <button type="button" id="mm-webmail-copy" class="btn btn-sm btn-primary" title="{{ __('Copier l\'URL', 'mailmanager') }}" style="{{ webmail.url ? '' : 'display:none' }}"><i class="ti ti-copy"></i></button>
     </div>
     <input type="text" readonly id="mm-webmail-url" class="form-control form-control-sm mt-2" style="{{ webmail.url ? '' : 'display:none' }}" value="{{ webmail.url }}" />
 </div>
 {% endset %}
-{{ fields.field('links_id_webmail', webmail_select, __('Webmail', 'mailmanager'), {
-    'helper': __('Lien externe de type « Serveur mail » (Configuration > Liens externes), ex. https://{{ item.fqdn }}/owa', 'mailmanager')
+{{ fields.field('webmail_ref', webmail_select, __('Webmail', 'mailmanager'), {
+    'helper': __('Lien externe dynamique (Configuration > Liens externes) ou lien local de ce serveur', 'mailmanager')
 }) }}
 
 {% if webmail.can_create %}
@@ -44,14 +53,14 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title"><i class="ti ti-link me-2"></i>{{ __('Nouveau lien externe', 'mailmanager') }}</h5>
+                <h5 class="modal-title"><i class="ti ti-link me-2"></i>{{ __('Nouveau lien local', 'mailmanager') }}</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __('Fermer', 'mailmanager') }}"></button>
             </div>
             <div class="modal-body">
                 <div id="mm-lc-error" class="alert alert-danger" style="display:none"></div>
                 <div class="mb-2"><label class="form-label" for="mm-lc-name">{{ __('Nom', 'mailmanager') }}</label><input type="text" class="form-control" id="mm-lc-name" autocomplete="off" placeholder="Webmail OVH" /></div>
-                <div class="mb-2"><label class="form-label" for="mm-lc-link">{{ __('Lien', 'mailmanager') }}</label><div id="mm-lc-link" class="form-control overflow-hidden text-start" style="height:36px" data-completions="{{ webmail.completions|json_encode|e('html_attr') }}"></div><small class="text-muted">{{ __('Ctrl+Espace : autocomplétion', 'mailmanager') }}</small></div>
-                <small class="text-muted">{{ __('Les champs du serveur sont utilisables, par exemple : https://{{ item.fqdn }}/owa. Le lien est associé au type « Serveur mail ».', 'mailmanager') }}</small>
+                <div class="mb-2"><label class="form-label" for="mm-lc-link">{{ __('Lien', 'mailmanager') }}</label><input type="text" class="form-control" id="mm-lc-link" autocomplete="off" placeholder="https://webmail.example.com" /></div>
+                <small class="text-muted">{{ __('Lien propre à ce serveur. Pour un lien dynamique réutilisable (champs du serveur), utilisez l\'onglet « Liens ».', 'mailmanager') }}</small>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ __('Annuler', 'mailmanager') }}</button>

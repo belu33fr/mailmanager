@@ -66,7 +66,7 @@ class MailServerLinks extends CommonGLPI
             $data  = self::collect($item);
             $count = count($data['manual']) + count($data['external']);
         }
-        return self::createTabEntry(__('Liens externes', 'mailmanager'), $count, null, 'ti ti-link');
+        return self::createTabEntry(__('Liens', 'mailmanager'), $count, null, 'ti ti-link');
     }
 
     public static function displayTabContentForItem(CommonGLPI $item, $tabnum = 1, $withtemplate = 0): bool
@@ -79,6 +79,9 @@ class MailServerLinks extends CommonGLPI
             'can_add'   => \ManualLink::canCreate() && $item->canUpdateItem(),
             'add_url'   => \ManualLink::getFormURL() . '?itemtype=' . urlencode($item::getType()) . '&items_id=' . (int) $item->getID(),
             'form_url'  => \ManualLink::getFormURL(),
+            'ajax_url'  => \Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
+            'can_add_ext' => \Link::canCreate(),
+            'item_id'   => (int) $item->getID(),
             'link_form_url' => \Link::getFormURL(),
         ]);
         return true;
