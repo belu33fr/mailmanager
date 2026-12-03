@@ -466,18 +466,10 @@
                 body: new URLSearchParams({ id: id, purge: '1' }).toString()
             }).then(function (r) {
                 if (r && !r.ok && r.type !== 'opaqueredirect') { throw new Error('http ' + r.status); }
-                var isManual = /manuallink/i.test(f.getAttribute('data-action') || '');
                 var tr = f.closest('tr');
                 if (tr) tr.remove();
-                if (!isManual) {
-                    var sel = document.getElementById('mm-webmail-select');
-                    var o = sel ? sel.querySelector('option[value="' + id + '"]') : null;
-                    if (o) {
-                        var was = o.selected;
-                        o.remove();
-                        if (was) { sel.value = '0'; sel.dispatchEvent(new Event('change')); }
-                    }
-                }
+                // l'onglet Paramétrage (liste Webmail) doit se recharger à sa prochaine ouverture
+                if (window.jQuery) { window.jQuery('[data-glpi-tab-content][id*="MailServerTab"]').empty(); }
             }).catch(function () {
                 f.disabled = false;
                 window.alert('Erreur lors de la suppression');

@@ -27,7 +27,10 @@ class MailServerLinks extends CommonGLPI
                 $manual[] = [
                     'id'         => (int) $row['id'],
                     'name'       => (string) $row['name'],
-                    'html'       => \ManualLink::getLinkHtml($row),
+                    'html'       => '<a href="' . htmlescape((string) $row['url']) . '" target="'
+                                    . ((int) ($row['open_window'] ?? 1) === 1 ? '_blank' : '_self') . '">'
+                                    . htmlescape(($row['name'] !== '' ? $row['name'] : $row['url']) . ' : ' . $row['url'])
+                                    . '</a>',
                     'comment'    => (string) ($row['comment'] ?? ''),
                     'can_edit'   => $ml->canUpdateItem(),
                     'can_delete' => $ml->canPurgeItem(),
