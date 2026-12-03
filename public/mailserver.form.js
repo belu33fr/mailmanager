@@ -91,48 +91,12 @@
             document.addEventListener('dblclick', function (e) {
                 if (e.target.closest && e.target.closest('#mm-dom-selected')) window.mmDomActions.remove();
             });
-            document.addEventListener('click', function (e) {
-            var f = e.target.closest ? e.target.closest('.mm-link-del-btn') : null;
-            if (!f) return;
-            e.preventDefault();
-            e.stopPropagation();
-            if (!window.confirm(f.getAttribute('data-confirm') || 'Supprimer ce lien ?')) return;
-            var meta = document.querySelector('meta[property="glpi:csrf_token"]');
-            var id = f.getAttribute('data-id');
-            var btn = f;
-            if (btn) btn.disabled = true;
-            fetch(f.getAttribute('data-action'), {
-                method: 'POST',
-                credentials: 'same-origin',
-                redirect: 'manual',
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'X-Glpi-Csrf-Token': meta ? meta.getAttribute('content') : '',
-                    'X-Requested-With': 'XMLHttpRequest'
-                },
-                body: new URLSearchParams({ id: id, purge: '1' }).toString()
-            }).then(function (r) {
-                if (r && !r.ok && r.type !== 'opaqueredirect') { throw new Error('http ' + r.status); }
-                // on reste sur la fiche : retrait de la ligne, puis mise à jour de la liste Webmail
-                var isManual = /manuallink/i.test(f.getAttribute('data-action') || '');
-                var tr = f.closest('tr');
-                if (tr) tr.remove();
-                if (!isManual) {
-                    var sel = document.getElementById('mm-webmail-select');
-                    if (sel) {
-                        var o = sel.querySelector('option[value="' + id + '"]');
-                        if (o) {
-                            var was = o.selected;
-                            o.remove();
-                            if (was) { sel.value = '0'; sel.dispatchEvent(new Event('change')); }
-                        }
-                    }
+            document.addEventListener('submit', function (e) {
+                var sel = document.getElementById('mm-dom-selected');
+                if (sel && e.target.contains(sel)) {
+                    Array.prototype.forEach.call(sel.options, function (o) { o.selected = true; });
                 }
-            }).catch(function () {
-                if (btn) btn.disabled = false;
-                window.alert('Erreur lors de la suppression');
-            });
-        }, true);
+            }, true);
         }
         window.mmDomActions = { add: add, remove: removeSelected, clear: clearAll };
         refresh();
@@ -499,14 +463,46 @@
         });
     }
 
-    // Onglet Liens externes : confirmation avant suppression d'un lien local (lié une seule fois)
+    // Onglet Liens externes : suppression d'un lien (local ou externe) sans quitter la fiche
     if (!window.mmLinkDelBound) {
         window.mmLinkDelBound = true;
-        document.addEventListener('submit', function (e) {
-            var f = e.target;
-            if (f && f.classList && f.classList.contains('mm-link-del-form')) {
-                if (!window.confirm(f.getAttribute('data-confirm') || 'Supprimer ce lien ?')) { e.preventDefault(); }
-            }
+        document.addEventListener('click', function (e) {
+            var f = e.target.closest ? e.target.closest('.mm-link-del-btn') : null;
+            if (!f) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (!window.confirm(f.getAttribute('data-confirm') || 'Supprimer ce lien ?')) return;
+            var meta = document.querySelector('meta[property="glpi:csrf_token"]');
+            var id = f.getAttribute('data-id');
+            f.disabled = true;
+            fetch(f.getAttribute('data-action'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                redirect: 'manual',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Glpi-Csrf-Token': meta ? meta.getAttribute('content') : '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new URLSearchParams({ id: id, purge: '1' }).toString()
+            }).then(function (r) {
+                if (r && !r.ok && r.type !== 'opaqueredirect') { throw new Error('http ' + r.status); }
+                var isManual = /manuallink/i.test(f.getAttribute('data-action') || '');
+                var tr = f.closest('tr');
+                if (tr) tr.remove();
+                if (!isManual) {
+                    var sel = document.getElementById('mm-webmail-select');
+                    var o = sel ? sel.querySelector('option[value="' + id + '"]') : null;
+                    if (o) {
+                        var was = o.selected;
+                        o.remove();
+                        if (was) { sel.value = '0'; sel.dispatchEvent(new Event('change')); }
+                    }
+                }
+            }).catch(function () {
+                f.disabled = false;
+                window.alert('Erreur lors de la suppression');
+            });
         }, true);
     }
 
