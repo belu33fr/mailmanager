@@ -42,8 +42,8 @@
                 html += '<div class="mb-3 row"><label class="col-xxl-4 col-form-label">' + esc(f.label) +
                     (f.required && !defined ? ' *' : '') + '</label><div class="col-xxl-8">' +
                     '<input class="form-control" autocomplete="off" name="cred_' + esc(f.key) + '" type="' +
-                    (f.type === 'password' ? 'password' : 'text') + '" placeholder="' +
-                    (defined ? '(inchangé)' : '') + '" />' +
+                    (f.type === 'password' ? 'password' : 'text') + '" value="' + esc(f.type === 'password' ? '' : ((d.values && d.values[f.key]) || '')) +
+                    '" placeholder="' + (defined && f.type === 'password' ? '•••••••• (enregistré, inchangé)' : '') + '" />' +
                     (f.help ? '<div class="form-text">' + esc(f.help) + '</div>' : '') + '</div></div>';
             });
             if (cfg && d.accountId > 0) {

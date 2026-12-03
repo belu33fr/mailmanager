@@ -69,6 +69,17 @@ class MailAccount extends CommonDBTM
 
         $id = (int) ($this->fields['id'] ?? 0);
 
+        // Valeurs réaffichées : champs « texte » uniquement (jamais les secrets)
+        $values = [];
+        if ($id > 0) {
+            $saved = MailCredential::getForAccount($id);
+            foreach (MailProviderFactory::getCredentialFields((string) ($this->fields['provider_type'] ?? '')) as $f) {
+                if (($f['type'] ?? 'text') !== 'password' && isset($saved[$f['key']])) {
+                    $values[$f['key']] = $saved[$f['key']];
+                }
+            }
+        }
+
         \Glpi\Application\View\TemplateRenderer::getInstance()->display(
             '@mailmanager/mailaccount.form.html.twig',
             [
@@ -79,6 +90,7 @@ class MailAccount extends CommonDBTM
                     'providers'       => $data,
                     'currentProvider' => (string) ($this->fields['provider_type'] ?? ''),
                     'currentEndpoint' => (string) ($this->fields['endpoint'] ?? ''),
+                    'values'          => (object) $values,
                     'definedKeys'     => $id > 0 ? MailCredential::getDefinedKeys($id) : [],
                     'accountId'       => $id,
                     'ajaxUrl'         => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
