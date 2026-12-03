@@ -92,11 +92,45 @@
                 if (e.target.closest && e.target.closest('#mm-dom-selected')) window.mmDomActions.remove();
             });
             document.addEventListener('submit', function (e) {
-                var sel = document.getElementById('mm-dom-selected');
-                if (sel && e.target.contains(sel)) {
-                    Array.prototype.forEach.call(sel.options, function (o) { o.selected = true; });
+            var f = e.target;
+            if (!f || !f.classList || !f.classList.contains('mm-link-del-form')) return;
+            e.preventDefault();
+            if (!window.confirm(f.getAttribute('data-confirm') || 'Supprimer ce lien ?')) return;
+            var meta = document.querySelector('meta[property="glpi:csrf_token"]');
+            var id = f.querySelector('input[name="id"]').value;
+            var btn = f.querySelector('button');
+            if (btn) btn.disabled = true;
+            fetch(f.getAttribute('action'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                redirect: 'manual',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Glpi-Csrf-Token': meta ? meta.getAttribute('content') : '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new URLSearchParams({ id: id, purge: '1' }).toString()
+            }).then(function () {
+                // on reste sur la fiche : retrait de la ligne, puis mise à jour de la liste Webmail
+                var isManual = /manuallink/i.test(f.getAttribute('action') || '');
+                var tr = f.closest('tr');
+                if (tr) tr.remove();
+                if (!isManual) {
+                    var sel = document.getElementById('mm-webmail-select');
+                    if (sel) {
+                        var o = sel.querySelector('option[value="' + id + '"]');
+                        if (o) {
+                            var was = o.selected;
+                            o.remove();
+                            if (was) { sel.value = '0'; sel.dispatchEvent(new Event('change')); }
+                        }
+                    }
                 }
-            }, true);
+            }).catch(function () {
+                if (btn) btn.disabled = false;
+                window.alert('Erreur lors de la suppression');
+            });
+        }, true);
         }
         window.mmDomActions = { add: add, remove: removeSelected, clear: clearAll };
         refresh();
