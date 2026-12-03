@@ -39,7 +39,8 @@ class MailServerLinks extends CommonGLPI
         if (\Link::canView()) {
             foreach (\Link::getLinksDataForItem($item) as $data) {
                 foreach (\Link::getAllLinksFor($item, $data) as $url) {
-                    $external[] = ['name' => (string) ($data['name'] ?? ''), 'url' => (string) $url];
+                    // getAllLinksFor() renvoie déjà un lien <a> HTML correctement échappé par GLPI
+                    $external[] = ['html' => (string) $url];
                 }
             }
         }

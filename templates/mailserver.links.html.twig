@@ -41,7 +41,7 @@
         {% for l in external %}
             <tr>
                 <td>{{ __('Lien externe', 'mailmanager') }}</td>
-                <td><a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.name ?: l.url }}</a>{% if l.name %} <span class="text-muted">— {{ l.url }}</span>{% endif %}</td>
+                <td>{{ l.html|raw }}</td>
                 <td></td>
                 <td></td>
             </tr>
