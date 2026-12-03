@@ -28,6 +28,64 @@ class Config extends CommonDBTM
         return $row ? $row['config_value'] : $default;
     }
 
+    // ------------------------------------------------------------------
+    // Chiffrement AES-256-CBC des identifiants des hébergeurs
+    // ------------------------------------------------------------------
+
+    private static ?string $encryptionKey = null;
+
+    /** Clé (hex) stockée dans la table de configuration ; générée au besoin. */
+    public static function getEncryptionKey(): string
+    {
+        global $DB;
+        if (self::$encryptionKey === null) {
+            $row = $DB->request([
+                'FROM'  => self::getTable(),
+                'WHERE' => ['config_key' => 'encryption_key'],
+            ])->current();
+            if (!$row || ($row['config_value'] ?? '') === '') {
+                $key = bin2hex(random_bytes(32));
+                if ($row) {
+                    $DB->update(self::getTable(), ['config_value' => $key], ['id' => $row['id']]);
+                } else {
+                    $DB->insert(self::getTable(), ['config_key' => 'encryption_key', 'config_value' => $key]);
+                }
+                self::$encryptionKey = $key;
+            } else {
+                self::$encryptionKey = (string) $row['config_value'];
+            }
+        }
+        return self::$encryptionKey;
+    }
+
+    public static function encrypt(string $value): string
+    {
+        if ($value === '') {
+            return '';
+        }
+        $key    = hex2bin(self::getEncryptionKey());
+        $iv     = random_bytes(16);
+        $cipher = openssl_encrypt($value, 'AES-256-CBC', $key, OPENSSL_RAW_DATA, $iv);
+        if ($cipher === false) {
+            throw new \RuntimeException('Erreur de chiffrement.');
+        }
+        return base64_encode($iv . $cipher);
+    }
+
+    public static function decrypt(string $encrypted): string
+    {
+        if ($encrypted === '') {
+            return '';
+        }
+        $key = hex2bin(self::getEncryptionKey());
+        $raw = base64_decode($encrypted, true);
+        if ($raw === false || strlen($raw) < 17) {
+            return '';
+        }
+        $plain = openssl_decrypt(substr($raw, 16), 'AES-256-CBC', $key, OPENSSL_RAW_DATA, substr($raw, 0, 16));
+        return $plain !== false ? $plain : '';
+    }
+
     public function display($options = []): void
     {
         $canedit = \Session::haveRight(Right::RIGHT_CONFIG, UPDATE);

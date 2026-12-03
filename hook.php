@@ -1,5 +1,7 @@
 <?php
 
+use GlpiPlugin\Mailmanager\MailAccount;
+use GlpiPlugin\Mailmanager\MailCredential;
 use GlpiPlugin\Mailmanager\MailServer;
 use GlpiPlugin\Mailmanager\MailObject;
 use GlpiPlugin\Mailmanager\MailServerDomain;
@@ -223,6 +225,56 @@ function plugin_mailmanager_install(): bool
         ");
     }
 
+    // Clé de chiffrement des identifiants des hébergeurs (générée une seule fois)
+    Config::getEncryptionKey();
+
+    // ----------------------------------------------------------------
+    // Hébergeurs mail (comptes API) et leurs identifiants chiffrés
+    // ----------------------------------------------------------------
+    $table = MailAccount::getTable();
+    if (!$DB->tableExists($table)) {
+        $DB->doQuery("
+            CREATE TABLE `$table` (
+                `id`                INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `name`              VARCHAR(255) NOT NULL DEFAULT '',
+                `comment`           TEXT,
+                `provider_type`     VARCHAR(50)  NOT NULL DEFAULT '',
+                `endpoint`          VARCHAR(100) NOT NULL DEFAULT '',
+                `provider_key_name` VARCHAR(255) NOT NULL DEFAULT '',
+                `suppliers_id`      INT UNSIGNED NOT NULL DEFAULT 0,
+                `is_active`         TINYINT(1)   NOT NULL DEFAULT 1,
+                `last_sync_at`      DATETIME DEFAULT NULL,
+                `entities_id`       INT UNSIGNED NOT NULL DEFAULT 0,
+                `is_recursive`      TINYINT(1)   NOT NULL DEFAULT 0,
+                `date_creation`     DATETIME DEFAULT NULL,
+                `date_mod`          DATETIME DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                KEY `name` (`name`),
+                KEY `entities_id` (`entities_id`),
+                KEY `provider_type` (`provider_type`),
+                KEY `is_active` (`is_active`)
+            ) ENGINE=InnoDB
+            DEFAULT CHARSET={$default_charset}
+            COLLATE={$default_collation}
+        ");
+    }
+    $table = MailCredential::getTable();
+    if (!$DB->tableExists($table)) {
+        $DB->doQuery("
+            CREATE TABLE `$table` (
+                `id`              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+                `mailaccounts_id` INT UNSIGNED NOT NULL DEFAULT 0,
+                `cred_key`        VARCHAR(100) NOT NULL DEFAULT '',
+                `cred_value`      TEXT,
+                `date_mod`        DATETIME DEFAULT NULL,
+                PRIMARY KEY (`id`),
+                UNIQUE KEY `uniq_cred` (`mailaccounts_id`, `cred_key`)
+            ) ENGINE=InnoDB
+            DEFAULT CHARSET={$default_charset}
+            COLLATE={$default_collation}
+        ");
+    }
+
     // Droits par défaut
     Right::addDefaultProfileRights();
 
@@ -239,6 +291,8 @@ function plugin_mailmanager_uninstall(): bool
         MailServerDomain::getTable(),
         MailServerProtocol::getTable(),
         MailServer::getTable(),
+        MailCredential::getTable(),
+        MailAccount::getTable(),
         Config::getTable(),
     ];
 

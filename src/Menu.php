@@ -35,13 +35,23 @@ class Menu extends CommonGLPI
 
     public static function canView(): bool
     {
-        return Session::haveRight(Right::RIGHT_MAILSERVER, READ)
+        return Session::haveRight(Right::RIGHT_MAILACCOUNT, READ)
+            || Session::haveRight(Right::RIGHT_MAILSERVER, READ)
             || Session::haveRight(Right::RIGHT_MAILOBJECT, READ);
     }
 
     public static function getMenuContent(): array
     {
         $entries = [];
+
+        if (Session::haveRight(Right::RIGHT_MAILACCOUNT, READ)) {
+            $entries['mailaccount'] = [
+                'title' => MailAccount::getTypeName(2),
+                'page'  => MailAccount::getSearchURL(false),
+                'icon'  => MailAccount::getIcon(),
+                'links' => self::links(MailAccount::class, Right::RIGHT_MAILACCOUNT),
+            ];
+        }
 
         if (Session::haveRight(Right::RIGHT_MAILSERVER, READ)) {
             $entries['mailserver'] = [

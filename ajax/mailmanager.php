@@ -7,6 +7,7 @@
  *   action=account_user&accounts_id=N   utilisateur GLPI rattaché à un compte (plugin Accounts)
  *   action=user_info&users_id=N         données d'un utilisateur pour pré-remplir la boîte
  *   action=user_by_email&email=...      utilisateur GLPI portant cette adresse
+ *   (POST) action=account_test&id=N   test de connexion d'un hébergeur (identifiants enregistrés)
  *   action=link_url&items_id=N&ref=l:ID|m:ID   URL résolue du webmail (lien externe ou local)
  * Écriture (POST, jeton CSRF en en-tête X-Glpi-Csrf-Token) :
  *   action=user_create                  création rapide d'un utilisateur
@@ -17,6 +18,7 @@
 
 include('../../../inc/includes.php');
 
+use GlpiPlugin\Mailmanager\MailAccount;
 use GlpiPlugin\Mailmanager\MailServer;
 use GlpiPlugin\Mailmanager\Right;
 
@@ -273,6 +275,35 @@ try {
                 mm_pop_messages();
             }
             mm_json(['ok' => true]);
+
+        // --------------------------------------------------------------
+        case 'account_test':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                mm_json(['error' => 'POST required'], 405);
+            }
+            $accId = (int) ($_POST['id'] ?? 0);
+            $acc   = new MailAccount();
+            if (!$acc->getFromDB($accId) || !$acc->canViewItem()) {
+                mm_json(['success' => false, 'message' => __('Hébergeur introuvable ou accès refusé.', 'mailmanager')], 403);
+            }
+            try {
+                $provider = MailAccount::getProvider($accId);
+                $provider->testConnection();
+                $counts = [];
+                foreach ($provider->listServers() as $srv) {
+                    $counts[$srv['product']] = ($counts[$srv['product']] ?? 0) + 1;
+                }
+                $summary = [];
+                foreach ($counts as $product => $n) {
+                    $summary[] = sprintf('%s : %d', $product, $n);
+                }
+                if (!$summary) {
+                    $summary[] = __('Aucun produit mail trouvé (ou droits API insuffisants sur /email/*).', 'mailmanager');
+                }
+                mm_json(['success' => true, 'summary' => $summary]);
+            } catch (\Throwable $e) {
+                mm_json(['success' => false, 'message' => $e->getMessage()]);
+            }
 
         // --------------------------------------------------------------
         case 'link_url':

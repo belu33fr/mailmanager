@@ -12,6 +12,7 @@ class Right extends Profile
 {
     public static $rightname = 'profile';
 
+    const RIGHT_MAILACCOUNT = 'plugin_mailmanager_mailaccount';
     const RIGHT_MAILSERVER = 'plugin_mailmanager_mailserver';
     const RIGHT_MAILOBJECT = 'plugin_mailmanager_mailobject';
     const RIGHT_CONFIG     = 'plugin_mailmanager_config';
@@ -37,7 +38,7 @@ class Right extends Profile
             $profileRight = new ProfileRight();
             $dbu          = new DbUtils();
 
-            foreach ([self::RIGHT_MAILSERVER, self::RIGHT_MAILOBJECT, self::RIGHT_CONFIG] as $right) {
+            foreach ([self::RIGHT_MAILACCOUNT, self::RIGHT_MAILSERVER, self::RIGHT_MAILOBJECT, self::RIGHT_CONFIG] as $right) {
                 if ($dbu->countElementsInTable('glpi_profilerights', ['profiles_id' => $ID, 'name' => $right]) === 0) {
                     $profileRight->add(['profiles_id' => $ID, 'name' => $right, 'rights' => 0]);
                 }
@@ -79,6 +80,11 @@ class Right extends Profile
     {
         return [
             [
+                'itemtype' => MailAccount::class,
+                'label'    => __('Hébergeurs mail', 'mailmanager'),
+                'field'    => self::RIGHT_MAILACCOUNT,
+            ],
+            [
                 'itemtype' => MailServer::class,
                 'label'    => __('Serveurs mail', 'mailmanager'),
                 'field'    => self::RIGHT_MAILSERVER,
@@ -103,16 +109,19 @@ class Right extends Profile
 
         $defaults = [
             'Super-Admin' => [
+                self::RIGHT_MAILACCOUNT => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILSERVER => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILOBJECT => ALLSTANDARDRIGHT,
                 self::RIGHT_CONFIG     => READ | UPDATE,
             ],
             'Admin' => [
+                self::RIGHT_MAILACCOUNT => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILSERVER => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILOBJECT => ALLSTANDARDRIGHT,
                 self::RIGHT_CONFIG     => 0,
             ],
             'Observer' => [
+                self::RIGHT_MAILACCOUNT => READ,
                 self::RIGHT_MAILSERVER => READ,
                 self::RIGHT_MAILOBJECT => READ,
                 self::RIGHT_CONFIG     => 0,
@@ -125,6 +134,7 @@ class Right extends Profile
         foreach ($DB->request(['FROM' => 'glpi_profiles']) as $profile) {
             $profileId = (int)$profile['id'];
             $rights    = $defaults[$profile['name']] ?? [
+                self::RIGHT_MAILACCOUNT => 0,
                 self::RIGHT_MAILSERVER => 0,
                 self::RIGHT_MAILOBJECT => 0,
                 self::RIGHT_CONFIG     => 0,

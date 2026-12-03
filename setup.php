@@ -4,11 +4,12 @@
  * MailManager — Plugin GLPI 11 de gestion des boîtes mail et serveurs mail
  */
 
-define('PLUGIN_MAILMANAGER_VERSION', '0.3.12');
+define('PLUGIN_MAILMANAGER_VERSION', '0.4.0');
 define('PLUGIN_MAILMANAGER_MIN_GLPI', '11.0.0');
 define('PLUGIN_MAILMANAGER_MAX_GLPI', '12.0.0');
 
 use Glpi\Plugin\Hooks;
+use GlpiPlugin\Mailmanager\MailAccount;
 use GlpiPlugin\Mailmanager\MailServer;
 use GlpiPlugin\Mailmanager\MailObject;
 use GlpiPlugin\Mailmanager\Menu;
@@ -40,6 +41,7 @@ function plugin_init_mailmanager(): void
     // link_types : le serveur mail devient disponible dans les liens externes (Configuration > Liens externes)
     Plugin::registerClass(MailServer::class, ['dropdown_itemtypes' => true, 'link_types' => true]);
     Plugin::registerClass(MailObject::class, ['dropdown_itemtypes' => true]);
+    Plugin::registerClass(MailAccount::class, ['dropdown_itemtypes' => true]);
 
     // Alias compatibilité MassiveAction GLPI 11
     if (!class_exists('PluginMailmanagerMailServer', false)) {
@@ -63,6 +65,10 @@ function plugin_init_mailmanager(): void
     if (strpos($uri, 'mailmanager/front/mailobject.form.php') !== false) {
         $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/help.fix.js';
         $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/mailobject.form.js';
+    }
+    if (strpos($uri, 'mailmanager/front/mailaccount.form.php') !== false) {
+        $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/help.fix.js';
+        $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/mailaccount.form.js';
     }
     if (strpos($uri, 'mailmanager/front/mailserver.form.php') !== false) {
         $PLUGIN_HOOKS[Hooks::ADD_JAVASCRIPT]['mailmanager'][] = 'public/help.fix.js';
