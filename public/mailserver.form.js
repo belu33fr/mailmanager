@@ -323,7 +323,27 @@
             var r = find(selected); if (r) { r.port = parseInt(elPort.value, 10) || 0; renderList(); }
         });
         var typeSel = document.getElementById('mm-server-type');
-        if (typeSel) typeSel.addEventListener('change', renderAvail);
+        function pruneNotAllowed() {
+            var allowed = [].concat(cfg.base || []).concat((cfg.extra || {})[serverType()] || []);
+            var removed = [];
+            list = list.filter(function (r) {
+                if (allowed.indexOf(r.protocol) >= 0) return true;
+                removed.push(label(r.protocol));
+                return false;
+            });
+            if (selected && !find(selected)) selected = null;
+            return removed;
+        }
+        if (typeSel) {
+            typeSel.addEventListener('change', function () {
+                var removed = pruneNotAllowed();
+                refresh();
+                if (removed.length) {
+                    elHint.textContent = 'Retiré(s), non disponible(s) pour ce type de serveur : ' + removed.join(', ') + '.';
+                }
+            });
+        }
+        pruneNotAllowed();
         refresh();
     }
 

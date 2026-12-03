@@ -43,4 +43,12 @@ window.mailmanagerFixHelp = function () {
     }
     // GLPI peut initialiser ses infobulles après nous : repasser quelques fois (idempotent).
     [300, 1200, 3000].forEach(function (ms) { setTimeout(run, ms); });
+    // Contenus insérés après coup (onglets GLPI chargés en AJAX) : traiter les nouveaux « ? »
+    if (window.MutationObserver) {
+        var pending = null;
+        new MutationObserver(function () {
+            if (pending) return;
+            pending = setTimeout(function () { pending = null; run(); }, 50);
+        }).observe(document.documentElement, { childList: true, subtree: true });
+    }
 })();

@@ -80,6 +80,7 @@ class MailServer extends CommonDBTM
         $ong = [];
         $this->addDefaultFormTab($ong);
         $this->addStandardTab(MailServerTab::class, $ong, $options);
+        $this->addStandardTab('Link', $ong, $options);
         $this->addStandardTab('Log', $ong, $options);
         return $ong;
     }
@@ -108,6 +109,7 @@ class MailServer extends CommonDBTM
                 'accounts_class' => $accountsClass,
                 'webdir'         => Plugin::getWebDir('mailmanager'),
                 'ajax_url'       => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
+                'webmail'        => $this->getWebmailUi(),
             ]
         );
 
@@ -243,6 +245,37 @@ class MailServer extends CommonDBTM
     // Helpers
     // ------------------------------------------------------------------
 
+    /**
+     * Données du champ « Webmail » : liens externes associés au type Serveur mail et URL résolue.
+     */
+    public function getWebmailUi(): array
+    {
+        global $DB;
+        $ids = [];
+        foreach ($DB->request([
+            'SELECT' => ['links_id'],
+            'FROM'   => 'glpi_links_itemtypes',
+            'WHERE'  => ['itemtype' => self::class],
+        ]) as $r) {
+            $ids[] = (int) $r['links_id'];
+        }
+
+        $url = '';
+        $linkId = (int) ($this->fields['links_id_webmail'] ?? 0);
+        if ($linkId > 0 && !$this->isNewItem()) {
+            $link = new \Link();
+            if ($link->getFromDB($linkId)) {
+                $urls = \Link::generateLinkContents($link->fields['link'], $this, true);
+                $first = is_array($urls) ? reset($urls) : $urls;
+                if (is_array($first)) {
+                    $first = $first['link'] ?? reset($first);
+                }
+                $url = is_string($first) ? trim($first) : '';
+            }
+        }
+        return ['condition' => $ids ? ['id' => $ids] : [], 'url' => $url];
+    }
+
     public static function getTypeLabel(string $type): string
     {
         return self::TYPES[$type] ?? $type;
@@ -303,7 +336,10 @@ class MailServer extends CommonDBTM
         }
         if (isset($_POST['_protocols_defined']) && (int) ($input['id'] ?? 0) > 0) {
             $rows = json_decode((string) ($_POST['_protocols_json'] ?? '[]'), true);
-            MailServerProtocol::syncForServer((int) $input['id'], is_array($rows) ? $rows : []);
+            $type = (string) ($input['server_type'] ?? $this->fields['server_type'] ?? 'standard');
+            MailServerProtocol::syncForServer((int) $input['id'], is_array($rows) ? $rows : [], $type);
+        } elseif (isset($input['server_type']) && (int) ($input['id'] ?? 0) > 0) {
+            MailServerProtocol::pruneForType((int) $input['id'], (string) $input['server_type']);
         }
         return $this->forceSharedIdentity($input);
     }

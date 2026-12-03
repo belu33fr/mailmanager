@@ -26,6 +26,7 @@ function plugin_mailmanager_install(): bool
                 `name`              VARCHAR(255) NOT NULL DEFAULT '',
                 `comment`           TEXT,
                 `server_type`       VARCHAR(50)  NOT NULL DEFAULT 'standard',
+                `links_id_webmail`  INT UNSIGNED NOT NULL DEFAULT 0,
                 `fqdn`              VARCHAR(255) NOT NULL DEFAULT '',
                 `port`              SMALLINT UNSIGNED NOT NULL DEFAULT 0,
                 `encryption`        VARCHAR(20)  NOT NULL DEFAULT 'none',
@@ -96,6 +97,12 @@ function plugin_mailmanager_install(): bool
             DEFAULT CHARSET={$default_charset}
             COLLATE={$default_collation}
         ");
+    }
+
+    // Migration 0.3.2 : lien « Webmail » du serveur (lien externe)
+    $srvT = MailServer::getTable();
+    if ($DB->tableExists($srvT) && !$DB->fieldExists($srvT, 'links_id_webmail')) {
+        $DB->doQuery("ALTER TABLE `$srvT` ADD `links_id_webmail` INT UNSIGNED NOT NULL DEFAULT 0");
     }
 
     // Migration 0.3.1 : colonne SPA des protocoles, types de serveur réduits à standard/exchange/ms365

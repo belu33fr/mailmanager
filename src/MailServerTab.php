@@ -55,6 +55,7 @@ class MailServerTab extends CommonGLPI
                 ),
                 'password_in_out_types' => MailServer::TYPES_WITH_PASSWORD_IN_OUT,
                 'server_types'          => MailServer::TYPES,
+                'webmail'               => $item->getWebmailUi(),
                 'ajax_url'              => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
                 'accounts_class'        => class_exists('\\GlpiPlugin\\Accounts\\Account') ? '\\GlpiPlugin\\Accounts\\Account' : null,
             ];

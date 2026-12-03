@@ -4,7 +4,7 @@
  * MailManager — Plugin GLPI 11 de gestion des boîtes mail et serveurs mail
  */
 
-define('PLUGIN_MAILMANAGER_VERSION', '0.3.1');
+define('PLUGIN_MAILMANAGER_VERSION', '0.3.2');
 define('PLUGIN_MAILMANAGER_MIN_GLPI', '11.0.0');
 define('PLUGIN_MAILMANAGER_MAX_GLPI', '12.0.0');
 
@@ -37,7 +37,8 @@ function plugin_init_mailmanager(): void
     $PLUGIN_HOOKS[Hooks::USE_MASSIVE_ACTION]['mailmanager'] = 1;
 
     // Enregistrement des classes
-    Plugin::registerClass(MailServer::class, ['dropdown_itemtypes' => true]);
+    // link_types : le serveur mail devient disponible dans les liens externes (Configuration > Liens externes)
+    Plugin::registerClass(MailServer::class, ['dropdown_itemtypes' => true, 'link_types' => true]);
     Plugin::registerClass(MailObject::class, ['dropdown_itemtypes' => true]);
 
     // Alias compatibilité MassiveAction GLPI 11

@@ -29,6 +29,12 @@ class MailServerProtocol
         'ms365'    => ['graph'],
     ];
 
+    /** Protocoles permis pour un type de serveur. */
+    public static function allowedFor(string $serverType): array
+    {
+        return array_merge(self::BASE, self::EXTRA_BY_SERVER_TYPE[$serverType] ?? []);
+    }
+
     public static function getTable(): string
     {
         return self::TABLE;
@@ -71,14 +77,15 @@ class MailServerProtocol
     }
 
     /** Remplace la liste des protocoles du serveur par celle fournie (validée). */
-    public static function syncForServer(int $serverId, array $rows): void
+    public static function syncForServer(int $serverId, array $rows, ?string $serverType = null): void
     {
         global $DB;
+        $allowed = $serverType !== null ? self::allowedFor($serverType) : array_keys(self::CATALOG);
 
         $clean = [];
         foreach ($rows as $r) {
             $proto = (string) ($r['protocol'] ?? '');
-            if (!isset(self::CATALOG[$proto]) || isset($clean[$proto])) {
+            if (!isset(self::CATALOG[$proto]) || isset($clean[$proto]) || !in_array($proto, $allowed, true)) {
                 continue;
             }
             $enc = (string) ($r['encryption'] ?? 'ssl_tls');
@@ -113,6 +120,17 @@ class MailServerProtocol
                 $DB->update(self::TABLE, $data, ['id' => $existing[$proto]]);
             } else {
                 $DB->insert(self::TABLE, ['mailservers_id' => $serverId] + $data);
+            }
+        }
+    }
+
+    /** Supprime les protocoles non permis par le type de serveur. */
+    public static function pruneForType(int $serverId, string $serverType): void
+    {
+        global $DB;
+        foreach ($DB->request(['FROM' => self::TABLE, 'WHERE' => ['mailservers_id' => $serverId]]) as $r) {
+            if (!in_array($r['protocol'], self::allowedFor($serverType), true)) {
+                $DB->delete(self::TABLE, ['id' => $r['id']]);
             }
         }
     }
