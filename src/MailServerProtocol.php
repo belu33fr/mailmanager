@@ -12,9 +12,9 @@ class MailServerProtocol
 
     /** Catalogue : libellé, chiffrements permis, port par défaut selon le chiffrement. */
     public const CATALOG = [
-        'imap'       => ['label' => 'IMAP',       'ports' => ['ssl_tls' => 993, 'starttls' => 143, 'none' => 143]],
+        'imap'       => ['label' => 'IMAP',       'spa' => true, 'ports' => ['ssl_tls' => 993, 'starttls' => 143, 'none' => 143]],
         'pop3'       => ['label' => 'POP3',       'ports' => ['ssl_tls' => 995, 'starttls' => 110, 'none' => 110]],
-        'smtp'       => ['label' => 'SMTP',       'ports' => ['ssl_tls' => 465, 'starttls' => 587, 'none' => 25]],
+        'smtp'       => ['label' => 'SMTP',       'spa' => true, 'ports' => ['ssl_tls' => 465, 'starttls' => 587, 'none' => 25]],
         'activesync' => ['label' => 'ActiveSync', 'ports' => ['ssl_tls' => 443]],
         'mapi'       => ['label' => 'MAPI',       'ports' => ['ssl_tls' => 443]],
         'graph'      => ['label' => 'Microsoft Graph', 'ports' => ['ssl_tls' => 443]],
@@ -64,6 +64,7 @@ class MailServerProtocol
                 'encryption' => $r['encryption'],
                 'port'       => (int) $r['port'],
                 'is_active'  => (int) $r['is_active'],
+                'spa'        => (int) $r['spa'],
             ];
         }
         return $rows;
@@ -93,6 +94,7 @@ class MailServerProtocol
                 'encryption' => $enc,
                 'port'       => $port,
                 'is_active'  => empty($r['is_active']) ? 0 : 1,
+                'spa'        => (!empty($r['spa']) && !empty(self::CATALOG[$proto]['spa'])) ? 1 : 0,
             ];
         }
 

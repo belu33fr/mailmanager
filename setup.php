@@ -4,7 +4,7 @@
  * MailManager — Plugin GLPI 11 de gestion des boîtes mail et serveurs mail
  */
 
-define('PLUGIN_MAILMANAGER_VERSION', '0.3.0');
+define('PLUGIN_MAILMANAGER_VERSION', '0.3.1');
 define('PLUGIN_MAILMANAGER_MIN_GLPI', '11.0.0');
 define('PLUGIN_MAILMANAGER_MAX_GLPI', '12.0.0');
 
@@ -31,7 +31,7 @@ function plugin_init_mailmanager(): void
     ];
 
     // Placement du menu « Gestion Mails » juste après « Gestion » (et les éventuels « Gestion … »)
-    $PLUGIN_HOOKS[Hooks::POST_INIT]['mailmanager'] = 'plugin_mailmanager_post_init';
+    $PLUGIN_HOOKS[Hooks::REDEFINE_MENUS]['mailmanager'] = 'plugin_mailmanager_redefine_menus';
 
     // Actions massives
     $PLUGIN_HOOKS[Hooks::USE_MASSIVE_ACTION]['mailmanager'] = 1;
@@ -72,18 +72,14 @@ function plugin_init_mailmanager(): void
 /**
  * Place le menu principal du plugin juste sous le dernier menu « Gestion … » (menu natif
  * « Gestion » + menus d'autres plugins dont le titre commence par « Gestion »).
- * GLPI n'offre aucun réglage d'ordre : le menu est reconstruit à chaque connexion, on
- * l'ordonne donc une fois par session (marqueur dans l'entrée du menu).
+ * Crochet REDEFINE_MENUS de GLPI : appelé à l'affichage du menu, sur le menu déjà construit
+ * (même après une régénération du menu par GLPI) ; c'est le seul moyen d'en changer l'ordre.
  */
-function plugin_mailmanager_post_init(): void
+function plugin_mailmanager_redefine_menus($menu)
 {
-    if (!Session::getLoginUserID()) {
-        return;
-    }
-    $key  = Menu::MENU_SECTOR;
-    $menu = Html::generateMenuSession();
-    if (!isset($menu[$key]) || !empty($menu[$key]['mailmanager_placed'])) {
-        return;
+    $key = Menu::MENU_SECTOR;
+    if (!is_array($menu) || !isset($menu[$key])) {
+        return $menu;
     }
 
     $last = null;
@@ -97,11 +93,10 @@ function plugin_mailmanager_post_init(): void
         }
     }
     if ($last === null) {
-        return;
+        return $menu;
     }
 
     $mine = $menu[$key];
-    $mine['mailmanager_placed'] = true;
     unset($menu[$key]);
 
     $ordered = [];
@@ -111,13 +106,13 @@ function plugin_mailmanager_post_init(): void
             $ordered[$key] = $mine;
         }
     }
-    $_SESSION['glpimenu'] = $ordered;
+    return $ordered;
 }
 
 function plugin_version_mailmanager(): array
 {
     return [
-        'name'         => 'Mail Manager',
+        'name'         => 'Mail Hébergeurs',
         'version'      => PLUGIN_MAILMANAGER_VERSION,
         'author'       => 'L. Berthaud, Claude (Anthropic)',
         'license'      => 'GPL v2+',

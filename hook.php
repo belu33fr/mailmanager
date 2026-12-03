@@ -25,7 +25,7 @@ function plugin_mailmanager_install(): bool
                 `id`                INT UNSIGNED NOT NULL AUTO_INCREMENT,
                 `name`              VARCHAR(255) NOT NULL DEFAULT '',
                 `comment`           TEXT,
-                `server_type`       VARCHAR(50)  NOT NULL DEFAULT '',
+                `server_type`       VARCHAR(50)  NOT NULL DEFAULT 'standard',
                 `fqdn`              VARCHAR(255) NOT NULL DEFAULT '',
                 `port`              SMALLINT UNSIGNED NOT NULL DEFAULT 0,
                 `encryption`        VARCHAR(20)  NOT NULL DEFAULT 'none',
@@ -89,12 +89,23 @@ function plugin_mailmanager_install(): bool
                 `encryption`     VARCHAR(20) NOT NULL DEFAULT 'ssl_tls',
                 `port`           INT UNSIGNED NOT NULL DEFAULT 0,
                 `is_active`      TINYINT NOT NULL DEFAULT 1,
+                `spa`            TINYINT NOT NULL DEFAULT 0,
                 PRIMARY KEY (`id`),
                 UNIQUE KEY `uniq_server_protocol` (`mailservers_id`, `protocol`)
             ) ENGINE=InnoDB
             DEFAULT CHARSET={$default_charset}
             COLLATE={$default_collation}
         ");
+    }
+
+    // Migration 0.3.1 : colonne SPA des protocoles, types de serveur réduits à standard/exchange/ms365
+    if ($DB->tableExists($table) && !$DB->fieldExists($table, 'spa')) {
+        $DB->doQuery("ALTER TABLE `$table` ADD `spa` TINYINT NOT NULL DEFAULT 0 AFTER `is_active`");
+    }
+    $srvTable = MailServer::getTable();
+    if ($DB->tableExists($srvTable) && $DB->fieldExists($srvTable, 'server_type')) {
+        $DB->doQuery("UPDATE `$srvTable` SET `server_type` = 'standard' WHERE `server_type` NOT IN ('exchange', 'ms365')");
+        $DB->doQuery("ALTER TABLE `$srvTable` ALTER `server_type` SET DEFAULT 'standard'");
     }
 
     // ----------------------------------------------------------------

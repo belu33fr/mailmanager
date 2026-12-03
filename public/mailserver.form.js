@@ -229,6 +229,8 @@
         var elEnc = document.getElementById('mm-proto-enc');
         var elPort = document.getElementById('mm-proto-port');
         var elDel = document.getElementById('mm-proto-del');
+        var elSpa = document.getElementById('mm-proto-spa');
+        var elSpaRow = document.getElementById('mm-proto-spa-row');
         var selected = null;
 
         function serverType() {
@@ -272,7 +274,10 @@
             elEmpty.style.display  = r ? 'none' : '';
             elDetail.style.display = r ? '' : 'none';
             if (!r) return;
-            elTitle.textContent = label(r.protocol);
+            elTitle.textContent = 'Paramétrages pour ' + label(r.protocol);
+            var hasSpa = !!(catalog[r.protocol] && catalog[r.protocol].spa);
+            elSpaRow.style.display = hasSpa ? '' : 'none';
+            elSpa.checked = hasSpa && !!r.spa;
             elActive.checked = !!r.is_active;
             elEnc.innerHTML = '';
             Object.keys((catalog[r.protocol] || {}).ports || {}).forEach(function (enc) {
@@ -290,7 +295,7 @@
             if (!p || find(p)) return;
             var ports = (catalog[p] || {}).ports || {};
             var enc = ports.ssl_tls ? 'ssl_tls' : Object.keys(ports)[0];
-            list.push({ protocol: p, encryption: enc, port: ports[enc] || 0, is_active: 1 });
+            list.push({ protocol: p, encryption: enc, port: ports[enc] || 0, is_active: 1, spa: 0 });
             selected = p;
             refresh();
         });
@@ -303,6 +308,9 @@
         });
         elActive.addEventListener('change', function () {
             var r = find(selected); if (r) { r.is_active = elActive.checked ? 1 : 0; renderList(); }
+        });
+        elSpa.addEventListener('change', function () {
+            var r = find(selected); if (r) { r.spa = elSpa.checked ? 1 : 0; }
         });
         elEnc.addEventListener('change', function () {
             var r = find(selected); if (!r) return;

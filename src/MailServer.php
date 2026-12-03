@@ -16,13 +16,11 @@ class MailServer extends CommonDBTM
 
     // Types de serveurs disponibles
     const TYPES = [
-        'pop3'     => 'POP3',
-        'imap'     => 'IMAP',
-        'smtp'     => 'SMTP',
+        'standard' => 'Standard (POP, IMAP, SMTP)',
         'exchange' => 'Exchange',
         'ms365'    => 'MS365',
-        'other'    => 'Autre',
     ];
+
 
     // Types de chiffrement disponibles
     const ENCRYPTIONS = [
@@ -41,7 +39,7 @@ class MailServer extends CommonDBTM
     ];
 
     // Types pour lesquels "Password In=Out" est pertinent
-    const TYPES_WITH_PASSWORD_IN_OUT = ['smtp'];
+    const TYPES_WITH_PASSWORD_IN_OUT = ['standard'];
 
     public function maybeRecursive(): bool { return true; }
     public function isEntityAssign(): bool  { return true; }

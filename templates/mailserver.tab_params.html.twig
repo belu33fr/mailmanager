@@ -17,22 +17,23 @@
     <input type="hidden" name="_protocols_json" id="mm-proto-json" value="[]" />
     <div class="row">
         <div class="col-md-5 mb-2">
-            <label class="form-label" for="mm-proto-list">{{ __('Protocoles du serveur', 'mailmanager') }}</label>
-            <select id="mm-proto-list" class="form-select" size="6" style="min-height:140px"></select>
-            <div class="input-group mt-2">
+            <label class="form-label" for="mm-proto-avail">{{ __('Protocoles du serveur', 'mailmanager') }}</label>
+            <div class="input-group mb-2">
                 <select id="mm-proto-avail" class="form-select"></select>
                 <button type="button" id="mm-proto-add" class="btn btn-primary">
                     <i class="ti ti-plus me-1"></i>{{ __('Ajout', 'mailmanager') }}
                 </button>
             </div>
-            <small class="text-muted d-block mt-1" id="mm-proto-hint"></small>
+            <small class="text-muted d-block mb-2" id="mm-proto-hint"></small>
+            <select id="mm-proto-list" class="form-select" size="6" style="min-height:140px"></select>
         </div>
         <div class="col-md-7 mb-2">
             <div id="mm-proto-empty" class="text-muted pt-4">
                 <i class="ti ti-info-circle me-1"></i>{{ __('Sélectionnez un protocole dans la liste pour voir et modifier ses paramètres.', 'mailmanager') }}
             </div>
             <div id="mm-proto-detail" style="display:none">
-                <div class="fw-bold mb-3 fs-4" id="mm-proto-title"></div>
+                <div id="mm-proto-title" class="px-3 py-2 mb-3 fw-bold text-center text-uppercase rounded-1"
+                     style="background-color: var(--glpi-form-header-bg); color: var(--glpi-form-header-fg);"></div>
                 <div class="mb-3 form-check">
                     <input type="checkbox" class="form-check-input" id="mm-proto-active" />
                     <label class="form-check-label" for="mm-proto-active">{{ __('Actif', 'mailmanager') }}</label>
@@ -44,6 +45,10 @@
                 <div class="mb-3">
                     <label class="form-label" for="mm-proto-port">{{ __('Port', 'mailmanager') }}</label>
                     <input type="number" min="1" max="65535" id="mm-proto-port" class="form-control" />
+                </div>
+                <div class="mb-3 form-check" id="mm-proto-spa-row" style="display:none">
+                    <input type="checkbox" class="form-check-input" id="mm-proto-spa" />
+                    <label class="form-check-label" for="mm-proto-spa">{{ __('Exiger l\'authentification par mot de passe sécurisé (SPA)', 'mailmanager') }}</label>
                 </div>
                 <button type="button" id="mm-proto-del" class="btn btn-primary">
                     <i class="ti ti-trash me-1"></i>{{ __('Supprime', 'mailmanager') }}
