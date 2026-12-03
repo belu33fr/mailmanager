@@ -398,6 +398,8 @@
         var modal = new bootstrap.Modal(modalEl, { backdrop: 'static' });
         var nameEl = document.getElementById('mm-lc-name');
         var linkEl = document.getElementById('mm-lc-link');
+        var errEl = document.getElementById('mm-lc-error');
+        var saveBtn = document.getElementById('mm-lc-save');
         btn.addEventListener('click', function () {
             nameEl.value = ''; linkEl.value = ''; errEl.style.display = 'none';
             modal.show();
