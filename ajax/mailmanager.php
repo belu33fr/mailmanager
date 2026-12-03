@@ -7,13 +7,16 @@
  *   action=account_user&accounts_id=N   utilisateur GLPI rattaché à un compte (plugin Accounts)
  *   action=user_info&users_id=N         données d'un utilisateur pour pré-remplir la boîte
  *   action=user_by_email&email=...      utilisateur GLPI portant cette adresse
+ *   action=link_url&items_id=N&links_id=N   URL résolue d'un lien externe pour un serveur
  * Écriture (POST, jeton CSRF en en-tête X-Glpi-Csrf-Token) :
  *   action=user_create                  création rapide d'un utilisateur
  *   action=user_addemail                ajout d'une adresse à la fiche d'un utilisateur
+ *   action=link_create                  création rapide d'un lien externe (associé au type Serveur mail)
  */
 
 include('../../../inc/includes.php');
 
+use GlpiPlugin\Mailmanager\MailServer;
 use GlpiPlugin\Mailmanager\Right;
 
 Session::checkLoginUser();
@@ -269,6 +272,46 @@ try {
                 mm_pop_messages();
             }
             mm_json(['ok' => true]);
+
+        // --------------------------------------------------------------
+        case 'link_url':
+            $srv = new MailServer();
+            $url = '';
+            if ($srv->getFromDB((int) ($_GET['items_id'] ?? 0))) {
+                $url = $srv->resolveLinkUrl((int) ($_GET['links_id'] ?? 0));
+            }
+            mm_json(['url' => $url]);
+
+        // --------------------------------------------------------------
+        case 'link_create':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                mm_json(['error' => 'POST required'], 405);
+            }
+            if (!Link::canCreate()) {
+                mm_json(['error' => __('Vous n\'avez pas le droit de créer des liens externes.', 'mailmanager')], 403);
+            }
+            $name = trim((string) ($_POST['name'] ?? ''));
+            $href = trim((string) ($_POST['link'] ?? ''));
+            if ($name === '' || $href === '') {
+                mm_json(['error' => __('Le nom et le lien sont obligatoires.', 'mailmanager')], 422);
+            }
+            $linkObj = new Link();
+            $newId   = $linkObj->add([
+                'name'        => $name,
+                'link'        => $href,
+                'data'        => '',
+                'open_window' => 1,
+                'entities_id' => $_SESSION['glpiactive_entity'] ?? 0,
+                'is_recursive' => 1,
+            ]);
+            if (!$newId) {
+                $msg = mm_pop_messages();
+                mm_json(['error' => $msg !== '' ? $msg : __('Création du lien impossible.', 'mailmanager')], 422);
+            }
+            mm_pop_messages();
+            (new Link_Itemtype())->add(['links_id' => $newId, 'itemtype' => MailServer::class]);
+            mm_pop_messages();
+            mm_json(['id' => (int) $newId, 'name' => $name]);
 
         // --------------------------------------------------------------
         default:

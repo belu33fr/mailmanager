@@ -347,7 +347,82 @@
         refresh();
     }
 
-    function tryInit() { initDomains(); initTechContact(); initParams(); initProtocols(); }
+    // Webmail : URL lisible/copiable, création rapide d'un lien externe
+    function initWebmail() {
+        var box = document.getElementById('mm-webmail-box');
+        if (!box || box.dataset.mmInit === '1') return;
+        box.dataset.mmInit = '1';
+
+        var itemId = parseInt(box.getAttribute('data-item-id'), 10) || 0;
+        var select = document.querySelector('select[name="links_id_webmail"]');
+        var openBtn = document.getElementById('mm-webmail-open');
+        var urlBox = document.getElementById('mm-webmail-url');
+
+        function csrf() {
+            var m = document.querySelector('meta[property="glpi:csrf_token"]');
+            return m ? m.getAttribute('content') : '';
+        }
+        function showUrl(url) {
+            if (urlBox) { urlBox.value = url || ''; urlBox.style.display = url ? '' : 'none'; }
+            if (openBtn) { openBtn.href = url || '#'; openBtn.style.display = url ? '' : 'none'; }
+        }
+        function refreshUrl() {
+            var id = select ? parseInt(select.value, 10) || 0 : 0;
+            if (!itemId || !id || !getData().ajaxUrl) { showUrl(''); return; }
+            fetch(getData().ajaxUrl + '?action=link_url&items_id=' + itemId + '&links_id=' + id, { credentials: 'same-origin' })
+                .then(function (r) { return r.json(); })
+                .then(function (d) { showUrl(d && d.url); })
+                .catch(function () { /* silencieux */ });
+        }
+        if (select && window.jQuery) { window.jQuery(select).on('change', refreshUrl); }
+
+        var btn = document.getElementById('mm-link-create');
+        var modalEl = document.getElementById('mm-link-modal');
+        if (!btn || !modalEl || !window.bootstrap || !bootstrap.Modal) return;
+        var modal = new bootstrap.Modal(modalEl, { backdrop: 'static' });
+        var nameEl = document.getElementById('mm-lc-name');
+        var linkEl = document.getElementById('mm-lc-link');
+        var errEl = document.getElementById('mm-lc-error');
+        var saveBtn = document.getElementById('mm-lc-save');
+
+        btn.addEventListener('click', function () {
+            nameEl.value = ''; linkEl.value = ''; errEl.style.display = 'none';
+            modal.show();
+            setTimeout(function () { nameEl.focus(); }, 300);
+        });
+        saveBtn.addEventListener('click', function () {
+            errEl.style.display = 'none';
+            saveBtn.disabled = true;
+            fetch(getData().ajaxUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Glpi-Csrf-Token': csrf(),
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new URLSearchParams({ action: 'link_create', name: nameEl.value, link: linkEl.value }).toString()
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                saveBtn.disabled = false;
+                if (!d || !d.id) {
+                    errEl.textContent = (d && d.error) || 'Erreur';
+                    errEl.style.display = '';
+                    return;
+                }
+                if (select) {
+                    select.add(new Option(d.name, d.id, true, true));
+                    if (window.jQuery) { window.jQuery(select).trigger('change'); }
+                }
+                modal.hide();
+                refreshUrl();
+            }).catch(function () {
+                saveBtn.disabled = false;
+                errEl.textContent = 'Erreur réseau'; errEl.style.display = '';
+            });
+        });
+    }
+
+    function tryInit() { initDomains(); initTechContact(); initParams(); initProtocols(); initWebmail(); }
     tryInit();
     document.addEventListener('DOMContentLoaded', tryInit);
     if (window.MutationObserver) {

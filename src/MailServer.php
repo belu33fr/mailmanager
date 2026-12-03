@@ -80,7 +80,7 @@ class MailServer extends CommonDBTM
         $ong = [];
         $this->addDefaultFormTab($ong);
         $this->addStandardTab(MailServerTab::class, $ong, $options);
-        $this->addStandardTab('Link', $ong, $options);
+        $this->addStandardTab(\ManualLink::class, $ong, $options);
         $this->addStandardTab('Log', $ong, $options);
         return $ong;
     }
@@ -245,6 +245,21 @@ class MailServer extends CommonDBTM
     // Helpers
     // ------------------------------------------------------------------
 
+    /** URL résolue d'un lien externe pour ce serveur (champs du serveur utilisables dans le lien). */
+    public function resolveLinkUrl(int $linkId): string
+    {
+        if ($linkId <= 0 || $this->isNewItem()) {
+            return '';
+        }
+        $link = new \Link();
+        if (!$link->getFromDB($linkId)) {
+            return '';
+        }
+        $urls  = \Link::generateLinkContents($link->fields['link'], $this, true);
+        $first = is_array($urls) ? reset($urls) : $urls;
+        return is_string($first) ? trim($first) : '';
+    }
+
     /**
      * Données du champ « Webmail » : liens externes associés au type Serveur mail et URL résolue.
      */
@@ -259,21 +274,12 @@ class MailServer extends CommonDBTM
         ]) as $r) {
             $ids[] = (int) $r['links_id'];
         }
-
-        $url = '';
-        $linkId = (int) ($this->fields['links_id_webmail'] ?? 0);
-        if ($linkId > 0 && !$this->isNewItem()) {
-            $link = new \Link();
-            if ($link->getFromDB($linkId)) {
-                $urls = \Link::generateLinkContents($link->fields['link'], $this, true);
-                $first = is_array($urls) ? reset($urls) : $urls;
-                if (is_array($first)) {
-                    $first = $first['link'] ?? reset($first);
-                }
-                $url = is_string($first) ? trim($first) : '';
-            }
-        }
-        return ['condition' => $ids ? ['id' => $ids] : [], 'url' => $url];
+        return [
+            'condition'  => $ids ? ['id' => $ids] : [],
+            'url'        => $this->resolveLinkUrl((int) ($this->fields['links_id_webmail'] ?? 0)),
+            'can_create' => \Link::canCreate(),
+            'item_id'    => (int) ($this->fields['id'] ?? 0),
+        ];
     }
 
     public static function getTypeLabel(string $type): string
