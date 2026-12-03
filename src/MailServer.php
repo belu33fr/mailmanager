@@ -80,7 +80,7 @@ class MailServer extends CommonDBTM
         $ong = [];
         $this->addDefaultFormTab($ong);
         $this->addStandardTab(MailServerTab::class, $ong, $options);
-        $this->addStandardTab(\ManualLink::class, $ong, $options);
+        $this->addStandardTab(MailServerLinks::class, $ong, $options);
         $this->addStandardTab('Log', $ong, $options);
         return $ong;
     }
@@ -266,19 +266,47 @@ class MailServer extends CommonDBTM
     public function getWebmailUi(): array
     {
         global $DB;
-        $ids = [];
+        $tied = [];
         foreach ($DB->request([
             'SELECT' => ['links_id'],
             'FROM'   => 'glpi_links_itemtypes',
             'WHERE'  => ['itemtype' => self::class],
         ]) as $r) {
-            $ids[] = (int) $r['links_id'];
+            $tied[] = (int) $r['links_id'];
         }
+        $current = (int) ($this->fields['links_id_webmail'] ?? 0);
+
+        // Liens proposés : ceux associés au type Serveur mail (tous les liens s'il n'y en a aucun)
+        $where = getEntitiesRestrictCriteria('glpi_links', '', '', true);
+        if ($tied) {
+            $ids = $tied;
+            if ($current > 0) {
+                $ids[] = $current;
+            }
+            $where = ['OR' => [['id' => $ids] + $where, ['id' => $current ?: 0]]];
+        }
+        $links = [];
+        foreach ($DB->request(['SELECT' => ['id', 'name'], 'FROM' => 'glpi_links', 'WHERE' => $where ?: [new \Glpi\DBAL\QueryExpression('1')], 'ORDER' => 'name']) as $r) {
+            $links[] = ['id' => (int) $r['id'], 'name' => (string) $r['name']];
+        }
+
+        // Autocomplétion (Ctrl+Espace) dans la saisie du lien : balises GLPI + champs du serveur
+        $tags = ['ID', 'LOGIN', 'NAME', 'SERIAL', 'OTHERSERIAL', 'LOCATIONID', 'DOMAIN', 'NETWORK', 'USER',
+            'REALNAME', 'FIRSTNAME', 'MODEL', 'GROUP', 'LOCATION'];
+        $completions = [];
+        foreach ($tags as $tag) {
+            $completions[] = ['name' => $tag, 'type' => 'Variable'];
+        }
+        foreach ($DB->listFields(self::getTable()) as $f) {
+            $completions[] = ['name' => 'item.' . $f['Field'], 'type' => 'Variable'];
+        }
+
         return [
-            'condition'  => $ids ? ['id' => $ids] : [],
-            'url'        => $this->resolveLinkUrl((int) ($this->fields['links_id_webmail'] ?? 0)),
-            'can_create' => \Link::canCreate(),
-            'item_id'    => (int) ($this->fields['id'] ?? 0),
+            'links'       => $links,
+            'url'         => $this->resolveLinkUrl($current),
+            'can_create'  => \Link::canCreate(),
+            'item_id'     => (int) ($this->fields['id'] ?? 0),
+            'completions' => $completions,
         ];
     }
 

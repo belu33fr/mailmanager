@@ -1,0 +1,52 @@
+<div class="card-body">
+    {% if can_add %}
+    <div class="mb-3">
+        <a class="btn btn-primary" href="{{ add_url }}"><i class="ti ti-plus me-1"></i>{{ __('Ajouter un lien local', 'mailmanager') }}</a>
+    </div>
+    {% endif %}
+
+    {% if manual is empty and external is empty %}
+        <div class="text-muted"><i class="ti ti-info-circle me-1"></i>{{ __('Aucun lien pour ce serveur.', 'mailmanager') }}</div>
+    {% else %}
+    <table class="table table-hover table-sm">
+        <thead>
+            <tr>
+                <th>{{ __('Type', 'mailmanager') }}</th>
+                <th>{{ __('Lien', 'mailmanager') }}</th>
+                <th>{{ __('Commentaire', 'mailmanager') }}</th>
+                <th style="width:1%">{{ __('Actions', 'mailmanager') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for l in manual %}
+            <tr>
+                <td>{{ __('Lien local', 'mailmanager') }}</td>
+                <td>{{ l.html|raw }}</td>
+                <td>{{ l.comment }}</td>
+                <td class="text-nowrap">
+                    {% if l.can_edit %}
+                    <a href="{{ l.edit_url }}" class="btn btn-sm btn-ghost-secondary" title="{{ __('Modifier', 'mailmanager') }}"><i class="ti ti-edit"></i></a>
+                    {% endif %}
+                    {% if l.can_delete %}
+                    <form method="post" action="{{ form_url }}" class="d-inline mm-link-del-form" data-confirm="{{ __('Supprimer définitivement ce lien local ?', 'mailmanager') }}">
+                        <input type="hidden" name="id" value="{{ l.id }}" />
+                        <input type="hidden" name="purge" value="1" />
+                        <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
+                        <button type="submit" class="btn btn-sm btn-ghost-danger" title="{{ __('Supprimer', 'mailmanager') }}"><i class="ti ti-trash"></i></button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+        {% endfor %}
+        {% for l in external %}
+            <tr>
+                <td>{{ __('Lien externe', 'mailmanager') }}</td>
+                <td><a href="{{ l.url }}" target="_blank" rel="noopener">{{ l.name ?: l.url }}</a>{% if l.name %} <span class="text-muted">— {{ l.url }}</span>{% endif %}</td>
+                <td></td>
+                <td></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    {% endif %}
+</div>

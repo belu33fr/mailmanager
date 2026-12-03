@@ -354,9 +354,10 @@
         box.dataset.mmInit = '1';
 
         var itemId = parseInt(box.getAttribute('data-item-id'), 10) || 0;
-        var select = document.querySelector('select[name="links_id_webmail"]');
+        var select = document.getElementById('mm-webmail-select');
         var openBtn = document.getElementById('mm-webmail-open');
         var urlBox = document.getElementById('mm-webmail-url');
+        var copyBtn = document.getElementById('mm-webmail-copy');
 
         function csrf() {
             var m = document.querySelector('meta[property="glpi:csrf_token"]');
@@ -365,6 +366,7 @@
         function showUrl(url) {
             if (urlBox) { urlBox.value = url || ''; urlBox.style.display = url ? '' : 'none'; }
             if (openBtn) { openBtn.href = url || '#'; openBtn.style.display = url ? '' : 'none'; }
+            if (copyBtn) { copyBtn.style.display = url ? '' : 'none'; }
         }
         function refreshUrl() {
             var id = select ? parseInt(select.value, 10) || 0 : 0;
@@ -374,7 +376,21 @@
                 .then(function (d) { showUrl(d && d.url); })
                 .catch(function () { /* silencieux */ });
         }
-        if (select && window.jQuery) { window.jQuery(select).on('change', refreshUrl); }
+        if (select) { select.addEventListener('change', refreshUrl); }
+        if (urlBox) { urlBox.addEventListener('click', function () { urlBox.select(); }); }
+        if (copyBtn) {
+            copyBtn.addEventListener('click', function () {
+                if (!urlBox) return;
+                urlBox.select();
+                var done = function () {
+                    var i = copyBtn.querySelector('i');
+                    if (i) { i.className = 'ti ti-check'; setTimeout(function () { i.className = 'ti ti-copy'; }, 1200); }
+                };
+                if (navigator.clipboard && window.isSecureContext) {
+                    navigator.clipboard.writeText(urlBox.value).then(done, function () { document.execCommand('copy'); done(); });
+                } else { document.execCommand('copy'); done(); }
+            });
+        }
 
         var btn = document.getElementById('mm-link-create');
         var modalEl = document.getElementById('mm-link-modal');
@@ -382,12 +398,35 @@
         var modal = new bootstrap.Modal(modalEl, { backdrop: 'static' });
         var nameEl = document.getElementById('mm-lc-name');
         var linkEl = document.getElementById('mm-lc-link');
+        var editor = null, editorTried = false;
+        function getLink() { return editor ? editor.getValue() : (linkEl.value || ''); }
+        function setLink(v) { if (editor) { editor.setValue(v); } else { linkEl.value = v; } }
+        function ensureEditor() {
+            if (editorTried) return;
+            editorTried = true;
+            var comp = [];
+            try { comp = JSON.parse(linkEl.getAttribute('data-completions') || '[]'); } catch (e) { comp = []; }
+            if (!window.GLPI || !window.GLPI.Monaco) { fallbackInput(); return; }
+            window.GLPI.Monaco.createEditor('mm-lc-link', 'twig', '', comp, window.GLPI.Monaco.getSingleLineEditorOptions())
+                .then(function () {
+                    var eds = window.monaco.editor.getEditors().filter(function (e) { return e._domElement && e._domElement.id === 'mm-lc-link'; });
+                    if (eds.length) { editor = eds[0]; } else { fallbackInput(); }
+                }).catch(fallbackInput);
+        }
+        function fallbackInput() {
+            linkEl.innerHTML = '';
+            var inp = document.createElement('input');
+            inp.type = 'text'; inp.className = 'form-control'; inp.style.height = '100%';
+            linkEl.appendChild(inp);
+            linkEl = inp;
+        }
         var errEl = document.getElementById('mm-lc-error');
         var saveBtn = document.getElementById('mm-lc-save');
 
         btn.addEventListener('click', function () {
-            nameEl.value = ''; linkEl.value = ''; errEl.style.display = 'none';
+            nameEl.value = ''; setLink(''); errEl.style.display = 'none';
             modal.show();
+            ensureEditor();
             setTimeout(function () { nameEl.focus(); }, 300);
         });
         saveBtn.addEventListener('click', function () {
@@ -401,7 +440,7 @@
                     'X-Glpi-Csrf-Token': csrf(),
                     'X-Requested-With': 'XMLHttpRequest'
                 },
-                body: new URLSearchParams({ action: 'link_create', name: nameEl.value, link: linkEl.value }).toString()
+                body: new URLSearchParams({ action: 'link_create', name: nameEl.value, link: getLink() }).toString()
             }).then(function (r) { return r.json(); }).then(function (d) {
                 saveBtn.disabled = false;
                 if (!d || !d.id) {
@@ -415,11 +454,24 @@
                 }
                 modal.hide();
                 refreshUrl();
+                // l'onglet « Liens externes » doit se recharger à sa prochaine ouverture
+                if (window.jQuery) { window.jQuery('[data-glpi-tab-content][id*="MailServerLinks"]').empty(); }
             }).catch(function () {
                 saveBtn.disabled = false;
                 errEl.textContent = 'Erreur réseau'; errEl.style.display = '';
             });
         });
+    }
+
+    // Onglet Liens externes : confirmation avant suppression d'un lien local (lié une seule fois)
+    if (!window.mmLinkDelBound) {
+        window.mmLinkDelBound = true;
+        document.addEventListener('submit', function (e) {
+            var f = e.target;
+            if (f && f.classList && f.classList.contains('mm-link-del-form')) {
+                if (!window.confirm(f.getAttribute('data-confirm') || 'Supprimer ce lien ?')) { e.preventDefault(); }
+            }
+        }, true);
     }
 
     function tryInit() { initDomains(); initTechContact(); initParams(); initProtocols(); initWebmail(); }
