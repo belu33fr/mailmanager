@@ -289,17 +289,7 @@ try {
             try {
                 $provider = MailAccount::getProvider($accId);
                 $provider->testConnection();
-                $counts = [];
-                foreach ($provider->listServers() as $srv) {
-                    $counts[$srv['product']] = ($counts[$srv['product']] ?? 0) + 1;
-                }
-                $summary = [];
-                foreach ($counts as $product => $n) {
-                    $summary[] = sprintf('%s : %d', $product, $n);
-                }
-                if (!$summary) {
-                    $summary[] = __('Aucun produit mail trouvé (ou droits API insuffisants sur /email/*).', 'mailmanager');
-                }
+                $summary = method_exists($provider, 'diagnose') ? $provider->diagnose() : [];
                 mm_json(['success' => true, 'summary' => $summary]);
             } catch (\Throwable $e) {
                 mm_json(['success' => false, 'message' => $e->getMessage()]);

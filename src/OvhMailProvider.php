@@ -60,13 +60,40 @@ class OvhMailProvider implements MailProviderInterface
         ];
     }
 
+    /**
+     * Valide la clé sans exiger de droit sur /me : /auth/currentCredential est accessible
+     * à toute Consumer Key valide (les droits demandés sont /email/*, pas /me).
+     */
     public function testConnection(): bool
     {
-        $me = $this->get('/me');
-        if (!is_array($me) || !isset($me['nichandle'])) {
+        $cred = $this->get('/auth/currentCredential');
+        if (!is_array($cred) || !isset($cred['status'])) {
             throw new \RuntimeException('Réponse inattendue de l\'API OVH.');
         }
+        if ($cred['status'] !== 'validated') {
+            throw new \RuntimeException('Consumer Key non validée (statut : ' . $cred['status'] . '). Validez-la sur la page d\'autorisation OVH.');
+        }
+        if (!empty($cred['expiration']) && strtotime((string) $cred['expiration']) < time()) {
+            throw new \RuntimeException('Consumer Key expirée le ' . $cred['expiration'] . '.');
+        }
         return true;
+    }
+
+    /** Accès aux produits mail avec cette clé : une ligne par produit. */
+    public function diagnose(): array
+    {
+        $lines = [];
+        foreach (['/email/domain' => 'MX Plan', '/email/pro' => 'Email Pro', '/email/exchange' => 'Exchange hébergé'] as $path => $label) {
+            try {
+                $r = $this->get($path);
+                $lines[] = sprintf('%s : %d service(s)', $label, is_array($r) ? count($r) : 0);
+            } catch (\RuntimeException $e) {
+                $lines[] = $label . ' : ' . (str_contains($e->getMessage(), '[OVH 403]')
+                    ? 'accès refusé (la Consumer Key n\'a pas le droit GET sur ' . $path . '*)'
+                    : $e->getMessage());
+            }
+        }
+        return $lines;
     }
 
     public function listServers(): array
