@@ -1,0 +1,37 @@
+{% import "components/form/fields_macros.html.twig" as fields %}
+{% include '@mailmanager/mailaccount.data.html.twig' %}
+
+{# Onglet Authentification : nom de la clé, endpoint et identifiants (champs selon le type d'hébergeur) #}
+<div class="card-body" id="mm-acc-auth-root">
+    <form method="post" action="{{ item.getFormURL() }}" autocomplete="off">
+        <input type="hidden" name="id" value="{{ item.fields['id'] }}">
+
+        <div class="row">
+            {{ fields.textField('provider_key_name', item.fields['provider_key_name'] ?? '', __('Nom de la clé chez l\'hébergeur', 'mailmanager'), {
+                'helper': __('Libellé libre pour retrouver cette clé API dans l\'interface de l\'hébergeur, utile si vous en gérez plusieurs.', 'mailmanager')
+            }) }}
+
+            <div class="mb-3 row">
+                <label class="col-xxl-4 col-form-label">{{ __('Endpoint / Région', 'mailmanager') }} *</label>
+                <div class="col-xxl-8">
+                    <select name="endpoint" id="mm-acc-endpoint" class="form-select" required>
+                        <option value="" selected disabled>-- {{ __('Choisir un endpoint', 'mailmanager') }} --</option>
+                    </select>
+                </div>
+            </div>
+
+            {# Rempli par public/mailaccount.form.js selon le type d'hébergeur #}
+            <div id="mm-acc-credentials" class="col-12 mb-3"></div>
+        </div>
+
+        <div class="d-flex gap-2 justify-content-between mt-3">
+            <button type="button" class="btn btn-primary mm-acc-test">
+                <i class="ti ti-plug me-1"></i>{{ __('Tester la connexion', 'mailmanager') }}
+            </button>
+            <button type="submit" name="update" value="1" class="btn btn-primary">
+                <i class="ti ti-device-floppy me-1"></i>{{ _x('button', 'Save') }}
+            </button>
+        </div>
+        <div class="mm-acc-result mt-3"></div>
+        {{ call('Html::closeForm', [false])|raw }}
+</div>

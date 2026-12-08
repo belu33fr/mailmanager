@@ -1,0 +1,21 @@
+{% import "components/form/fields_macros.html.twig" as fields %}
+
+{# Onglet Gestion : fournisseur GLPI de l'hébergeur #}
+<div class="card-body">
+    <form method="post" action="{{ item.getFormURL() }}" data-track-changes="true">
+        <input type="hidden" name="id" value="{{ item.fields['id'] }}">
+
+        <div class="row">
+            {{ fields.dropdownField('Supplier', 'suppliers_id', item.fields['suppliers_id'] ?? 0, __('Fournisseur', 'mailmanager'), {
+                'display_emptychoice': true,
+                'emptylabel': '-- ' ~ __('Choisir un fournisseur', 'mailmanager') ~ ' --'
+            }) }}
+        </div>
+
+        <div class="d-flex justify-content-end mt-3">
+            <button type="submit" name="update" value="1" class="btn btn-primary">
+                <i class="ti ti-device-floppy me-1"></i>{{ _x('button', 'Save') }}
+            </button>
+        </div>
+        {{ call('Html::closeForm', [false])|raw }}
+</div>

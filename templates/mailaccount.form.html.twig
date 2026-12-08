@@ -1,46 +1,52 @@
 {% extends "generic_show_form.html.twig" %}
 {% import "components/form/fields_macros.html.twig" as fields %}
-{% import '@mailmanager/mailserver.macros.html.twig' as mm %}
 
+{#
+ # Fiche de base d'un hébergeur : le gabarit GLPI n'affiche ici que le nom (field_order = ['name']).
+ # Fournisseur et Authentification sont des onglets natifs (src/MailAccountTabs.php).
+ #}
 {% block more_fields %}
-<script>
-window.mailmanagerAccount = {{ js_data|raw }};
-</script>
 
-{{ mm.section(__('Hébergeur', 'mailmanager'), 'ti ti-cloud', true) }}
+{% include '@mailmanager/mailaccount.data.html.twig' %}
 
-{% set sel_provider %}
-<select name="provider_type" id="mm-acc-provider" class="form-select" required>
-    <option value="" {{ item.fields['provider_type'] ? '' : 'selected' }} disabled>-- {{ __('Choisir un hébergeur', 'mailmanager') }} --</option>
-</select>
-{% endset %}
-{% set sel_endpoint %}
-<select name="endpoint" id="mm-acc-endpoint" class="form-select" required>
-    <option value="" selected disabled>-- {{ __('Choisir un endpoint', 'mailmanager') }} --</option>
-</select>
-{% endset %}
-{{ fields.field('provider_type', sel_provider, __('Hébergeur', 'mailmanager') ~ ' *') }}
-{{ fields.field('endpoint', sel_endpoint, __('Endpoint / Région', 'mailmanager') ~ ' *') }}
+{# Type d'hébergeur, directement après le nom #}
+<div class="form-field row col-12 col-sm-6 mb-2">
+    <label class="col-form-label col-xxl-5 text-xxl-end" for="mm-acc-provider">
+        {{ __('Type d\'hébergeur', 'mailmanager') }} <span class="required">*</span>
+    </label>
+    <div class="col-xxl-7 field-container">
+        <select name="provider_type" id="mm-acc-provider" class="form-select" required>
+            <option value="" {{ item.fields['provider_type'] ? '' : 'selected' }} disabled>-- {{ __('Choisir un hébergeur', 'mailmanager') }} --</option>
+            {% for type, label in providers %}
+            <option value="{{ type }}" {{ item.fields['provider_type'] == type ? 'selected' : '' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+</div>
 
-{{ fields.dropdownField('Supplier', 'suppliers_id', item.fields['suppliers_id'] ?? 0, __('Fournisseur', 'mailmanager'), {
-    'display_emptychoice': true
+{{ fields.dropdownField('Group', 'groups_id_tech', item.fields['groups_id_tech'] ?? 0, __('Groupe responsable'), {
+    'entity': item.fields['entities_id']|default(-1),
+    'condition': {'is_assign': 1}
 }) }}
 
-{{ fields.checkboxField('is_active', item.fields['is_active'] ?? 1, __('Actif', 'mailmanager')) }}
-
-{{ mm.section(__('Authentification', 'mailmanager'), 'ti ti-key') }}
-
-{{ fields.textField('provider_key_name', item.fields['provider_key_name'] ?? '', __('Nom de la clé chez l\'hébergeur', 'mailmanager'), {
-    'helper': __('Libellé libre pour retrouver cette clé API dans l\'interface de l\'hébergeur, utile si vous en gérez plusieurs.', 'mailmanager')
+{{ fields.dropdownField('Group', 'groups_id', item.fields['groups_id'] ?? 0, 'Group'|itemtype_name, {
+    'entity': item.fields['entities_id']|default(-1),
+    'condition': {'is_itemgroup': 1}
 }) }}
 
-<div id="mm-acc-credentials" class="col-12 mb-3"></div>
+{{ fields.dropdownYesNo('is_active', item.fields['is_active'] ?? 1, __('Active')) }}
+
+{{ fields.textareaField('comment', item.fields['comment'] ?? '', _n('Comment', 'Comments', get_plural_number())) }}
 
 {% if item.fields['id'] > 0 %}
-<div class="col-12 mb-3 d-flex gap-2 flex-wrap align-items-center">
-    <button type="button" id="mm-acc-test" class="btn btn-primary"><i class="ti ti-plug me-1"></i>{{ __('Tester la connexion', 'mailmanager') }}</button>
-    <span class="text-muted small">{{ __('Utilise les identifiants enregistrés : enregistrez la fiche après toute modification.', 'mailmanager') }}</span>
+<div class="col-12" id="mm-acc-main-root">
+    <div class="mb-3 d-flex gap-2 flex-wrap">
+        <button type="button" class="btn btn-primary mm-acc-test">
+            <i class="ti ti-plug me-1"></i>{{ __('Tester la connexion', 'mailmanager') }}
+        </button>
+    </div>
+    <div class="mm-acc-result mb-3"></div>
 </div>
-<div id="mm-acc-result" class="col-12 mb-3"></div>
 {% endif %}
+
 {% endblock more_fields %}

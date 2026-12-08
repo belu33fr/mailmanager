@@ -53,10 +53,19 @@ class MailAccount extends CommonDBTM
     // Formulaire
     // ------------------------------------------------------------------
 
-    public function showForm($ID, array $options = []): bool
+    public function defineTabs($options = [])
     {
-        $this->initForm($ID, $options);
+        $ong = [];
+        $this->addDefaultFormTab($ong);
+        $ong[static::getType() . '$main'] = __('Hébergeur', 'mailmanager');
+        $this->addStandardTab(MailAccountTabs::class, $ong, $options);
+        $this->addStandardTab(\Log::class, $ong, $options);
+        return $ong;
+    }
 
+    /** Variables communes à la fiche de base et aux onglets. */
+    public function getTemplateVars(array $options = []): array
+    {
         $providers = MailProviderFactory::getAvailableProviders();
         $data      = [];
         foreach ($providers as $type => $label) {
@@ -80,24 +89,32 @@ class MailAccount extends CommonDBTM
             }
         }
 
-        \Glpi\Application\View\TemplateRenderer::getInstance()->display(
-            '@mailmanager/mailaccount.form.html.twig',
-            [
-                'item'      => $this,
-                'params'    => $options,
-                'providers' => $providers,
-                'js_data'   => json_encode([
-                    'providers'       => $data,
-                    'currentProvider' => (string) ($this->fields['provider_type'] ?? ''),
-                    'currentEndpoint' => (string) ($this->fields['endpoint'] ?? ''),
-                    'values'          => (object) $values,
-                    'definedKeys'     => $id > 0 ? MailCredential::getDefinedKeys($id) : [],
-                    'accountId'       => $id,
-                    'ajaxUrl'         => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
-                ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
-                'can_edit'  => $id > 0 ? $this->canUpdateItem() : true,
-            ]
-        );
+        return [
+            'item'      => $this,
+            'params'    => $options,
+            'providers' => $providers,
+            'js_data'   => json_encode([
+                'providers'       => $data,
+                'currentProvider' => (string) ($this->fields['provider_type'] ?? ''),
+                'currentEndpoint' => (string) ($this->fields['endpoint'] ?? ''),
+                'values'          => (object) $values,
+                'definedKeys'     => $id > 0 ? MailCredential::getDefinedKeys($id) : [],
+                'accountId'       => $id,
+                'ajaxUrl'         => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT),
+            'can_edit'  => $id > 0 ? $this->canUpdateItem() : true,
+        ];
+    }
+
+    public function showForm($ID, array $options = []): bool
+    {
+        $this->initForm($ID, $options);
+
+        $vars = $this->getTemplateVars($options);
+        // La fiche de base ne reprend du gabarit GLPI que le nom ; le reste est placé par le plugin.
+        $vars['field_order'] = ['name'];
+
+        \Glpi\Application\View\TemplateRenderer::getInstance()->display('@mailmanager/mailaccount.form.html.twig', $vars);
 
         return true;
     }
@@ -123,6 +140,14 @@ class MailAccount extends CommonDBTM
             'datatype' => 'dropdown', 'joinparams' => ['jointype' => 'field', 'linkfield' => 'suppliers_id'],
         ];
         $tab[] = ['id' => 18, 'table' => $t, 'field' => 'provider_key_name', 'name' => __('Nom de la clé chez l\'hébergeur', 'mailmanager'), 'datatype' => 'string', 'massiveaction' => false];
+        $tab[] = [
+            'id' => 19, 'table' => 'glpi_groups', 'field' => 'completename', 'name' => __('Groupe'),
+            'datatype' => 'dropdown', 'joinparams' => ['jointype' => 'field', 'linkfield' => 'groups_id'],
+        ];
+        $tab[] = [
+            'id' => 20, 'table' => 'glpi_groups', 'field' => 'completename', 'name' => __('Groupe responsable'),
+            'datatype' => 'dropdown', 'joinparams' => ['jointype' => 'field', 'linkfield' => 'groups_id_tech'],
+        ];
         $tab[] = ['id' => 80, 'table' => 'glpi_entities', 'field' => 'completename', 'name' => __('Entité'), 'datatype' => 'dropdown', 'massiveaction' => false];
 
         return $tab;
@@ -164,6 +189,12 @@ class MailAccount extends CommonDBTM
     /** Les identifiants (cred_*) ne vont jamais dans la table du compte. */
     private function cleanInput(array $input): array
     {
+        // Changement d'hébergeur : l'endpoint de l'ancien n'a plus de sens
+        if (isset($input['provider_type'], $this->fields['provider_type'])
+            && $input['provider_type'] !== $this->fields['provider_type']
+            && !isset($input['endpoint'])) {
+            $input['endpoint'] = '';
+        }
         foreach (array_keys($input) as $key) {
             if (str_starts_with((string) $key, 'cred_')) {
                 unset($input[$key]);
