@@ -45,18 +45,21 @@
         box.innerHTML = html;
     }
 
-    // Test de connexion (identifiants enregistrés) : boutons .mm-acc-test, résultat dans .mm-acc-result voisin
+    // Actions AJAX : test de connexion (.mm-acc-test) et synchronisation (.mm-acc-sync).
+    // Résultat affiché dans .mm-acc-result voisin.
     document.addEventListener('click', function (e) {
-        var btn = e.target.closest ? e.target.closest('.mm-acc-test') : null;
+        var btn = e.target.closest ? e.target.closest('.mm-acc-test, .mm-acc-sync') : null;
         if (!btn) return;
         e.preventDefault();
         var d = window.mailmanagerAccount;
         var scope = btn.closest('#mm-acc-main-root, #mm-acc-auth-root') || document;
         var res = scope.querySelector('.mm-acc-result');
         if (!d || !res) return;
+        var isSync = btn.classList.contains('mm-acc-sync');
         var meta = document.querySelector('meta[property="glpi:csrf_token"]');
         btn.disabled = true;
-        res.innerHTML = '<div class="alert alert-info mb-0"><i class="ti ti-loader me-2"></i>Test en cours…</div>';
+        res.innerHTML = '<div class="alert alert-info mb-0"><i class="ti ti-loader me-2"></i>' +
+            (isSync ? 'Synchronisation en cours (peut durer un moment)…' : 'Test en cours…') + '</div>';
         fetch(d.ajaxUrl, {
             method: 'POST',
             credentials: 'same-origin',
@@ -65,13 +68,16 @@
                 'X-Glpi-Csrf-Token': meta ? meta.getAttribute('content') : '',
                 'X-Requested-With': 'XMLHttpRequest'
             },
-            body: new URLSearchParams({ action: 'account_test', id: String(d.accountId) }).toString()
+            body: new URLSearchParams({ action: isSync ? 'account_sync' : 'account_test', id: String(d.accountId) }).toString()
         }).then(function (r) { return r.json(); }).then(function (r) {
             btn.disabled = false;
             if (r && r.success) {
                 var lines = (r.summary || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
-                res.innerHTML = '<div class="alert alert-success mb-0"><i class="ti ti-circle-check me-2"></i>Connexion réussie.' +
-                    (lines ? '<ul class="mb-0 mt-2">' + lines + '</ul>' : '') + '</div>';
+                var errs = (r.errors || []).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+                res.innerHTML = '<div class="alert alert-success mb-0"><i class="ti ti-circle-check me-2"></i>' +
+                    (isSync ? 'Synchronisation terminée.' : 'Connexion réussie.') +
+                    (lines ? '<ul class="mb-0 mt-2">' + lines + '</ul>' : '') + '</div>' +
+                    (errs ? '<div class="alert alert-warning mt-2 mb-0">Avertissements :<ul class="mb-0">' + errs + '</ul></div>' : '');
             } else {
                 res.innerHTML = '<div class="alert alert-danger mb-0"><i class="ti ti-alert-triangle me-2"></i>Échec : ' +
                     esc((r && r.message) || 'erreur') + '</div>';

@@ -4,7 +4,7 @@
  * MailManager — Plugin GLPI 11 de gestion des boîtes mail et serveurs mail
  */
 
-define('PLUGIN_MAILMANAGER_VERSION', '0.4.3');
+define('PLUGIN_MAILMANAGER_VERSION', '0.5.0');
 define('PLUGIN_MAILMANAGER_MIN_GLPI', '11.0.0');
 define('PLUGIN_MAILMANAGER_MAX_GLPI', '12.0.0');
 
@@ -119,7 +119,7 @@ function plugin_mailmanager_redefine_menus($menu)
 function plugin_version_mailmanager(): array
 {
     return [
-        'name'         => 'Mail Hébergeurs',
+        'name'         => 'Hébergeurs Mails',
         'version'      => PLUGIN_MAILMANAGER_VERSION,
         'author'       => 'L. Berthaud, Claude (Anthropic)',
         'license'      => 'GPL v2+',

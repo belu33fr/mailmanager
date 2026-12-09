@@ -44,7 +44,11 @@
         <button type="button" class="btn btn-primary mm-acc-test">
             <i class="ti ti-plug me-1"></i>{{ __('Tester la connexion', 'mailmanager') }}
         </button>
+        <button type="button" class="btn btn-primary mm-acc-sync">
+            <i class="ti ti-refresh me-1"></i>{{ __('Synchroniser serveurs et boîtes', 'mailmanager') }}
+        </button>
     </div>
+    <div class="text-muted small mb-2">{{ __('Crée les serveurs et boîtes mail présents chez l\'hébergeur et absents de GLPI. Rien n\'est modifié ni supprimé chez l\'hébergeur ni dans GLPI.', 'mailmanager') }}</div>
     <div class="mm-acc-result mb-3"></div>
 </div>
 {% endif %}

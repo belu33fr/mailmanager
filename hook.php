@@ -260,6 +260,12 @@ function plugin_mailmanager_install(): bool
             COLLATE={$default_collation}
         ");
     }
+    // Migration 0.5.0 : rattachement des serveurs / boîtes à leur hébergeur (synchronisation)
+    $srvT0 = MailServer::getTable();
+    if ($DB->tableExists($srvT0) && !$DB->fieldExists($srvT0, 'mailaccounts_id')) {
+        $DB->doQuery("ALTER TABLE `$srvT0` ADD `mailaccounts_id` INT UNSIGNED NOT NULL DEFAULT 0, ADD `provider_ref` VARCHAR(255) NOT NULL DEFAULT '', ADD KEY `mailaccounts_id` (`mailaccounts_id`)");
+    }
+
     // Migration 0.4.3 : groupes (fiche alignée sur DNS Hébergeurs)
     if ($DB->tableExists($table) && !$DB->fieldExists($table, 'groups_id')) {
         $DB->doQuery("ALTER TABLE `$table` ADD `groups_id` INT UNSIGNED NOT NULL DEFAULT 0, ADD `groups_id_tech` INT UNSIGNED NOT NULL DEFAULT 0");

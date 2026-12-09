@@ -19,6 +19,7 @@
 include('../../../inc/includes.php');
 
 use GlpiPlugin\Mailmanager\MailAccount;
+use GlpiPlugin\Mailmanager\MailObject;
 use GlpiPlugin\Mailmanager\MailServer;
 use GlpiPlugin\Mailmanager\Right;
 
@@ -291,6 +292,29 @@ try {
                 $provider->testConnection();
                 $summary = method_exists($provider, 'diagnose') ? $provider->diagnose() : [];
                 mm_json(['success' => true, 'summary' => $summary]);
+            } catch (\Throwable $e) {
+                mm_json(['success' => false, 'message' => $e->getMessage()]);
+            }
+
+        // --------------------------------------------------------------
+        case 'account_sync':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                mm_json(['error' => 'POST required'], 405);
+            }
+            $accId = (int) ($_POST['id'] ?? 0);
+            $acc   = new MailAccount();
+            if (!$acc->getFromDB($accId) || !$acc->canUpdateItem() || !MailServer::canCreate()) {
+                mm_json(['success' => false, 'message' => __('Droits insuffisants pour synchroniser cet hébergeur.', 'mailmanager')], 403);
+            }
+            try {
+                @set_time_limit(300);
+                $r = MailAccount::sync($accId);
+                mm_pop_messages();
+                $lines = [
+                    sprintf('Serveurs : %d créé(s), %d déjà présent(s)', $r['servers_created'], $r['servers_existing']),
+                    sprintf('Boîtes : %d créée(s), %d déjà présente(s)', $r['mailboxes_created'], $r['mailboxes_existing']),
+                ];
+                mm_json(['success' => true, 'summary' => $lines, 'errors' => $r['errors']]);
             } catch (\Throwable $e) {
                 mm_json(['success' => false, 'message' => $e->getMessage()]);
             }

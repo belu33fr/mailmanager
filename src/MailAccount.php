@@ -221,4 +221,98 @@ class MailAccount extends CommonDBTM
             (string) $acc->fields['endpoint']
         );
     }
+
+    // ------------------------------------------------------------------
+    // Synchronisation : serveurs mail puis boîtes (création uniquement, jamais de suppression)
+    // ------------------------------------------------------------------
+
+    /**
+     * @return array{servers_created:int,servers_existing:int,mailboxes_created:int,mailboxes_existing:int,errors:string[]}
+     */
+    public static function sync(int $id): array
+    {
+        global $DB;
+
+        $acc = new self();
+        if (!$acc->getFromDB($id)) {
+            throw new \RuntimeException("Hébergeur #$id introuvable.");
+        }
+        $provider = self::getProvider($id);
+
+        $res = ['servers_created' => 0, 'servers_existing' => 0, 'mailboxes_created' => 0, 'mailboxes_existing' => 0, 'errors' => []];
+        $entity    = (int) $acc->fields['entities_id'];
+        $recursive = (int) $acc->fields['is_recursive'];
+        $techUser  = (int) \Session::getLoginUserID();
+
+        foreach ($provider->listServers() as $srv) {
+            // 1. Serveur
+            $row = $DB->request([
+                'FROM'  => MailServer::getTable(),
+                'WHERE' => ['mailaccounts_id' => $id, 'provider_ref' => $srv['ref']],
+            ])->current();
+
+            if ($row) {
+                $serverId = (int) $row['id'];
+                $res['servers_existing']++;
+            } else {
+                $server   = new MailServer();
+                $serverId = (int) $server->add([
+                    'name'            => $srv['name'] . ' (' . $srv['product'] . ')',
+                    'server_type'     => $srv['type'],
+                    'mailaccounts_id' => $id,
+                    'provider_ref'    => $srv['ref'],
+                    'users_id_tech'   => $techUser,
+                    'entities_id'     => $entity,
+                    'is_recursive'    => $recursive,
+                    'is_active'       => 1,
+                    'comment'         => sprintf('Créé par synchronisation depuis %s.', $acc->fields['name']),
+                ]);
+                if ($serverId <= 0) {
+                    $res['errors'][] = 'Serveur non créé : ' . $srv['name'];
+                    continue;
+                }
+                $res['servers_created']++;
+            }
+
+            // 2. Boîtes du serveur
+            try {
+                $boxes = $provider->listMailboxes($srv['ref']);
+            } catch (\Throwable $e) {
+                $res['errors'][] = $srv['name'] . ' : ' . $e->getMessage();
+                continue;
+            }
+            foreach ($boxes as $box) {
+                $email = strtolower(trim((string) $box['email']));
+                if ($email === '') {
+                    continue;
+                }
+                $exists = $DB->request([
+                    'FROM'  => MailObject::getTable(),
+                    'WHERE' => ['email' => $email, 'mail_type' => MailObject::TYPE_MAILBOX],
+                ])->current();
+                if ($exists) {
+                    $res['mailboxes_existing']++;
+                    continue;
+                }
+                $obj = new MailObject();
+                $oid = (int) $obj->add([
+                    'mail_type'          => MailObject::TYPE_MAILBOX,
+                    'email'              => $email,
+                    'mailservers_id_in'  => $serverId,
+                    'mailservers_id_out' => $serverId,
+                    'entities_id'        => $entity,
+                    'is_recursive'       => $recursive,
+                    'is_active'          => 1,
+                ]);
+                if ($oid > 0) {
+                    $res['mailboxes_created']++;
+                } else {
+                    $res['errors'][] = 'Boîte non créée : ' . $email;
+                }
+            }
+        }
+
+        $acc->update(['id' => $id, 'last_sync_at' => date('Y-m-d H:i:s')]);
+        return $res;
+    }
 }

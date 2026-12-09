@@ -230,6 +230,15 @@ class MailServer extends CommonDBTM
         ];
 
         $tab[] = [
+            'id'            => 19,
+            'table'         => MailAccount::getTable(),
+            'field'         => 'name',
+            'name'          => MailAccount::getTypeName(1),
+            'datatype'      => 'dropdown',
+            'massiveaction' => false,
+            'joinparams'    => ['jointype' => 'field', 'linkfield' => 'mailaccounts_id'],
+        ];
+        $tab[] = [
             'id'            => 80,
             'table'         => 'glpi_entities',
             'field'         => 'completename',
