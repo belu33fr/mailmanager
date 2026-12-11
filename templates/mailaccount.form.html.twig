@@ -44,11 +44,15 @@
         <button type="button" class="btn btn-primary mm-acc-test">
             <i class="ti ti-plug me-1"></i>{{ __('Tester la connexion', 'mailmanager') }}
         </button>
-        <button type="button" class="btn btn-primary mm-acc-sync">
-            <i class="ti ti-refresh me-1"></i>{{ __('Synchroniser serveurs et boîtes', 'mailmanager') }}
+        <button type="button" class="btn btn-primary" id="mm-acc-scan">
+            <i class="ti ti-search me-1"></i>{{ __('Rechercher les serveurs à importer', 'mailmanager') }}
+        </button>
+        <button type="button" class="btn btn-primary mm-acc-refresh">
+            <i class="ti ti-refresh me-1"></i>{{ __('Sync rapide', 'mailmanager') }}
         </button>
     </div>
-    <div class="text-muted small mb-2">{{ __('Crée les serveurs et boîtes mail présents chez l\'hébergeur et absents de GLPI. Rien n\'est modifié ni supprimé chez l\'hébergeur ni dans GLPI.', 'mailmanager') }}</div>
+    <div class="text-muted small mb-2">{{ __('Les serveurs sont rattachés à l\'entité de leur domaine (connu de GLPI) ; sinon vous choisissez l\'entité avant l\'import. Aucune boîte mail n\'est importée pour l\'instant. Rien n\'est modifié chez l\'hébergeur.', 'mailmanager') }}</div>
+    <div id="mm-acc-scan-result" class="mb-3"></div>
     <div class="mm-acc-result mb-3"></div>
 </div>
 {% endif %}

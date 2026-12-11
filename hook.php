@@ -266,6 +266,52 @@ function plugin_mailmanager_install(): bool
         $DB->doQuery("ALTER TABLE `$srvT0` ADD `mailaccounts_id` INT UNSIGNED NOT NULL DEFAULT 0, ADD `provider_ref` VARCHAR(255) NOT NULL DEFAULT '', ADD KEY `mailaccounts_id` (`mailaccounts_id`)");
     }
 
+    // Migration 0.6.0 : détails de serveur issus de l'hébergeur (nom technique, sécurité, capacités, facturation)
+    $cols = [
+        'tech_name'             => "VARCHAR(255) NOT NULL DEFAULT ''",
+        'provider_name'         => "VARCHAR(255) NOT NULL DEFAULT ''",
+        'last_sync_at'          => 'DATETIME DEFAULT NULL',
+        'provider_raw'          => 'MEDIUMTEXT',
+        'sec_last_update'       => 'DATETIME DEFAULT NULL',
+        'sec_complexity'        => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'sec_min_length'        => 'INT NOT NULL DEFAULT 0',
+        'sec_max_length'        => 'INT NOT NULL DEFAULT 0',
+        'sec_max_age'           => 'INT NOT NULL DEFAULT 0',
+        'sec_min_age'           => 'INT NOT NULL DEFAULT 0',
+        'sec_lockout_threshold' => 'INT NOT NULL DEFAULT 0',
+        'sec_lockout_duration'  => 'INT NOT NULL DEFAULT 0',
+        'cap_offer'             => "VARCHAR(100) NOT NULL DEFAULT ''",
+        'cap_mailbox_max'       => 'INT NOT NULL DEFAULT 0',
+        'cap_mailbox_used'      => 'INT NOT NULL DEFAULT 0',
+        'cap_redirect_max'      => 'INT NOT NULL DEFAULT 0',
+        'cap_redirect_used'     => 'INT NOT NULL DEFAULT 0',
+        'cap_mailinglist_max'   => 'INT NOT NULL DEFAULT 0',
+        'cap_mailinglist_used'  => 'INT NOT NULL DEFAULT 0',
+        'cap_responder_max'     => 'INT NOT NULL DEFAULT 0',
+        'cap_responder_used'    => 'INT NOT NULL DEFAULT 0',
+        'bill_reference'        => "VARCHAR(255) NOT NULL DEFAULT ''",
+        'bill_quantity'         => 'INT NOT NULL DEFAULT 1',
+        'bill_renewal_date'     => 'DATE DEFAULT NULL',
+        'bill_renewal_months'   => 'INT NOT NULL DEFAULT 12',
+        'bill_notice_months'    => 'INT NOT NULL DEFAULT 1',
+    ];
+    foreach ($cols as $col => $def) {
+        if ($DB->tableExists($srvT0) && !$DB->fieldExists($srvT0, $col)) {
+            $DB->doQuery("ALTER TABLE `$srvT0` ADD `$col` $def");
+        }
+    }
+    $accT0 = MailAccount::getTable();
+    $accCols = [
+        'server_whitelist'        => 'TEXT',
+        'renewal_months'          => 'INT NOT NULL DEFAULT 1',
+        'renewal_duration_months' => 'INT NOT NULL DEFAULT 12',
+    ];
+    foreach ($accCols as $col => $def) {
+        if ($DB->tableExists($accT0) && !$DB->fieldExists($accT0, $col)) {
+            $DB->doQuery("ALTER TABLE `$accT0` ADD `$col` $def");
+        }
+    }
+
     // Migration 0.4.3 : groupes (fiche alignée sur DNS Hébergeurs)
     if ($DB->tableExists($table) && !$DB->fieldExists($table, 'groups_id')) {
         $DB->doQuery("ALTER TABLE `$table` ADD `groups_id` INT UNSIGNED NOT NULL DEFAULT 0, ADD `groups_id_tech` INT UNSIGNED NOT NULL DEFAULT 0");

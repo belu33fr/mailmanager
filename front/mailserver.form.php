@@ -19,6 +19,20 @@ if (isset($_POST['add'])) {
     $mailserver->update($_POST);
     Html::back();
 
+} elseif (isset($_POST['renew'])) {
+    // Renouvellement : la date de renouvellement avance de la durée de renouvellement
+    Session::checkRight(MailServer::$rightname, UPDATE);
+    $mailserver->update($_POST); // enregistre d'abord la saisie en cours
+    if ($mailserver->getFromDB((int) $_POST['id'])) {
+        $months = max(1, (int) ($mailserver->fields['bill_renewal_months'] ?: 12));
+        $base   = $mailserver->fields['bill_renewal_date'] ?: date('Y-m-d');
+        $mailserver->update([
+            'id'                => $mailserver->getID(),
+            'bill_renewal_date' => date('Y-m-d', strtotime($base . ' +' . $months . ' months')),
+        ]);
+    }
+    Html::back();
+
 } elseif (isset($_POST['delete'])) {
     Session::checkRight(MailServer::$rightname, DELETE);
     $mailserver->delete($_POST);

@@ -46,7 +46,7 @@ class Menu extends CommonGLPI
 
         if (Session::haveRight(Right::RIGHT_MAILACCOUNT, READ)) {
             $entries['mailaccount'] = [
-                'title' => MailAccount::getTypeName(2),
+                'title' => 'Hébergeurs',
                 'page'  => MailAccount::getSearchURL(false),
                 'icon'  => MailAccount::getIcon(),
                 'links' => self::links(MailAccount::class, Right::RIGHT_MAILACCOUNT),
@@ -55,7 +55,7 @@ class Menu extends CommonGLPI
 
         if (Session::haveRight(Right::RIGHT_MAILSERVER, READ)) {
             $entries['mailserver'] = [
-                'title' => MailServer::getTypeName(2),
+                'title' => 'Serveurs',
                 'page'  => MailServer::getSearchURL(false),
                 'icon'  => MailServer::getIcon(),
                 'links' => self::links(MailServer::class, Right::RIGHT_MAILSERVER),

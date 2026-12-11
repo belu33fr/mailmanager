@@ -516,6 +516,38 @@
         }, true);
     }
 
+    // Fiche serveur : synchronisation du serveur avec son hébergeur
+    if (!window.mmSrvSyncBound) {
+        window.mmSrvSyncBound = true;
+        document.addEventListener('click', function (e) {
+            var b = e.target.closest ? e.target.closest('#mm-srv-sync') : null;
+            if (!b) return;
+            e.preventDefault();
+            var out = document.getElementById('mm-srv-sync-result');
+            var meta = document.querySelector('meta[property="glpi:csrf_token"]');
+            b.disabled = true;
+            out.innerHTML = '<div class="alert alert-info mb-0">Synchronisation en cours…</div>';
+            fetch(b.getAttribute('data-url'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'X-Glpi-Csrf-Token': meta ? meta.getAttribute('content') : '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: new URLSearchParams({ action: 'server_sync', id: b.getAttribute('data-id') }).toString()
+            }).then(function (r) { return r.json(); }).then(function (r) {
+                b.disabled = false;
+                if (r && r.success) {
+                    out.innerHTML = '<div class="alert alert-success mb-0">Serveur synchronisé. Rechargement…</div>';
+                    setTimeout(function () { window.location.reload(); }, 800);
+                } else {
+                    out.innerHTML = '<div class="alert alert-danger mb-0">Échec : ' + String((r && r.message) || 'erreur').replace(/</g, '&lt;') + '</div>';
+                }
+            }).catch(function () { b.disabled = false; out.innerHTML = '<div class="alert alert-danger mb-0">Erreur de communication.</div>'; });
+        }, true);
+    }
+
     function tryInit() { initDomains(); initTechContact(); initParams(); initProtocols(); initWebmail(); }
     tryInit();
     document.addEventListener('DOMContentLoaded', tryInit);

@@ -80,6 +80,7 @@ class MailServer extends CommonDBTM
         $ong = [];
         $this->addDefaultFormTab($ong);
         $this->addStandardTab(MailServerTab::class, $ong, $options);
+        $this->addStandardTab(MailServerDetails::class, $ong, $options);
         $this->addStandardTab(MailServerLinks::class, $ong, $options);
         $this->addStandardTab('Log', $ong, $options);
         return $ong;
@@ -110,6 +111,7 @@ class MailServer extends CommonDBTM
                 'webdir'         => Plugin::getWebDir('mailmanager'),
                 'ajax_url'       => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
                 'webmail'        => $this->getWebmailUi(),
+                'canedit'        => $this->canUpdateItem(),
             ]
         );
 
@@ -467,6 +469,73 @@ class MailServer extends CommonDBTM
     public function post_addItem()
     {
         $this->saveDomainLinks((int)$this->fields['id']);
+    }
+
+    /**
+     * Applique les détails fournis par l'hébergeur (voir MailProviderInterface::getServerDetails).
+     * Le nom GLPI n'est repris que s'il est vide ; le reste est la référence de l'hébergeur.
+     */
+    public function syncFromProvider(array $d): bool
+    {
+        $sec = $d['security'] ?? [];
+        $cap = $d['capacity'] ?? [];
+        $in  = ['id' => (int) $this->fields['id']];
+
+        $in['tech_name']     = (string) ($d['tech_name'] ?? '');
+        $in['provider_name'] = (string) ($d['name'] ?? '');
+        if (trim((string) $this->fields['name']) === '' && $in['provider_name'] !== '') {
+            $in['name'] = $in['provider_name'];
+        }
+        if (!empty($d['fqdn'])) {
+            $in['fqdn'] = (string) $d['fqdn'];
+        }
+        $in['is_active'] = !empty($d['active']) ? 1 : 0;
+
+        $in['sec_complexity']        = !empty($sec['complexity']) ? 1 : 0;
+        $in['sec_min_length']        = (int) ($sec['min_length'] ?? 0);
+        $in['sec_max_length']        = (int) ($sec['max_length'] ?? 0);
+        $in['sec_max_age']           = (int) ($sec['max_age'] ?? 0);
+        $in['sec_min_age']           = (int) ($sec['min_age'] ?? 0);
+        $in['sec_lockout_threshold'] = (int) ($sec['lockout_threshold'] ?? 0);
+        $in['sec_lockout_duration']  = (int) ($sec['lockout_duration'] ?? 0);
+        if (!empty($sec['last_update']) && strtotime((string) $sec['last_update'])) {
+            $in['sec_last_update'] = date('Y-m-d H:i:s', strtotime((string) $sec['last_update']));
+        }
+
+        $in['cap_offer'] = (string) ($d['offer'] ?? '');
+        foreach (['mailbox', 'redirect', 'mailinglist', 'responder'] as $k) {
+            $in['cap_' . $k . '_max']  = (int) ($cap[$k][0] ?? 0);
+            $in['cap_' . $k . '_used'] = (int) ($cap[$k][1] ?? 0);
+        }
+
+        if (!empty($d['expiration'])) {
+            $in['bill_renewal_date'] = (string) $d['expiration'];
+        }
+        if (trim((string) $this->fields['bill_reference']) === '' && !empty($d['reference'])) {
+            $in['bill_reference'] = (string) $d['reference'];
+        }
+
+        $in['provider_raw'] = json_encode($d['raw'] ?? [], JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $in['last_sync_at'] = date('Y-m-d H:i:s');
+
+        $ok = $this->update($in);
+
+        // Domaines : rattache ceux que GLPI connaît
+        $ids = [];
+        global $DB;
+        foreach ($d['domains'] ?? [] as $name) {
+            $row = $DB->request(['FROM' => 'glpi_domains', 'WHERE' => ['name' => strtolower((string) $name), 'is_deleted' => 0], 'LIMIT' => 1])->current();
+            if ($row) {
+                $ids[] = (int) $row['id'];
+            }
+        }
+        if ($ids) {
+            MailServerDomain::syncForServer((int) $this->fields['id'], array_values(array_unique(array_merge(
+                MailServerDomain::getDomainsForServer((int) $this->fields['id']),
+                $ids
+            ))));
+        }
+        return (bool) $ok;
     }
 
     public function post_purgeItem()

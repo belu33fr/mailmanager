@@ -10,6 +10,10 @@
                 'display_emptychoice': true,
                 'emptylabel': '-- ' ~ __('Choisir un fournisseur', 'mailmanager') ~ ' --'
             }) }}
+
+            {{ fields.textareaField('server_whitelist', item.fields['server_whitelist'] ?? '', __('Serveurs à importer', 'mailmanager'), {
+                'helper': __('Noms techniques des serveurs (identifiants chez l\'hébergeur), séparés par des virgules ou des retours à la ligne. Vide = tous les serveurs de l\'hébergeur.', 'mailmanager')
+            }) }}
         </div>
 
         <div class="d-flex justify-content-end mt-3">

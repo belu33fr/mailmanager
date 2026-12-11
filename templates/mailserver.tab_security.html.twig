@@ -1,0 +1,26 @@
+{% import "components/form/fields_macros.html.twig" as fields %}
+{% if canedit %}
+<form method="post" action="{{ form_url }}" data-track-changes="true">
+    <input type="hidden" name="id" value="{{ item.fields['id'] }}" />
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
+{% endif %}
+<div class="card-body">
+<div class="row flex-row">
+
+{{ fields.datetimeField('sec_last_update', item.fields['sec_last_update'], __('Date de dernière modification', 'mailmanager')) }}
+{{ fields.dropdownYesNo('sec_complexity', item.fields['sec_complexity'] ?? 0, __('Mot de passe complexe', 'mailmanager')) }}
+{{ fields.numberField('sec_min_length', item.fields['sec_min_length'] ?? 0, __('Taille minimale du mot de passe', 'mailmanager'), {'min': 0}) }}
+{{ fields.numberField('sec_max_length', item.fields['sec_max_length'] ?? 0, __('Taille maximale du mot de passe', 'mailmanager'), {'min': 0}) }}
+{{ fields.numberField('sec_max_age', item.fields['sec_max_age'] ?? 0, __('Durée maximale de validité du mot de passe (jours)', 'mailmanager'), {'min': 0}) }}
+{{ fields.numberField('sec_min_age', item.fields['sec_min_age'] ?? 0, __('Durée minimale de validité du mot de passe (jours)', 'mailmanager'), {'min': 0}) }}
+{{ fields.numberField('sec_lockout_threshold', item.fields['sec_lockout_threshold'] ?? 0, __('Nombre de mots de passe erronés avant verrouillage', 'mailmanager'), {'min': 0}) }}
+{{ fields.numberField('sec_lockout_duration', item.fields['sec_lockout_duration'] ?? 0, __('Durée de verrouillage (minutes)', 'mailmanager'), {'min': 0}) }}
+
+</div>
+{% if canedit %}
+<div class="d-flex justify-content-end gap-2 mt-3">
+    <button type="submit" name="update" value="1" class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>{{ _x('button', 'Save') }}</button>
+</div>
+{% endif %}
+</div>
+{% if canedit %}</form>{% endif %}

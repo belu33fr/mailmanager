@@ -34,4 +34,12 @@ interface MailProviderInterface
      * @return array<int,array{ref:string,email:string}>
      */
     public function listMailboxes(string $serverRef): array;
+
+    /**
+     * Détails d'un serveur (produit mail) chez l'hébergeur. Clés (toutes optionnelles sauf tech_name) :
+     * tech_name, name, active(bool), domains(string[]), fqdn, offer, expiration(Y-m-d), reference,
+     * security[last_update,complexity,min_length,max_length,max_age,min_age,lockout_threshold,lockout_duration],
+     * capacity[mailbox|redirect|mailinglist|responder => [max,used]], raw(array brut, pour diagnostic).
+     */
+    public function getServerDetails(string $serverRef): array;
 }

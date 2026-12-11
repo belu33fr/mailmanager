@@ -223,95 +223,179 @@ class MailAccount extends CommonDBTM
     }
 
     // ------------------------------------------------------------------
-    // Synchronisation : serveurs mail puis boîtes (création uniquement, jamais de suppression)
+    // Synchronisation des serveurs (l'import des boîtes est volontairement désactivé pour l'instant)
     // ------------------------------------------------------------------
 
-    /**
-     * @return array{servers_created:int,servers_existing:int,mailboxes_created:int,mailboxes_existing:int,errors:string[]}
-     */
-    public static function sync(int $id): array
+    /** Liste blanche des serveurs à importer (techniques, séparés par virgule/retour ligne). Vide = tous. */
+    private function isWhitelisted(array $srv): bool
+    {
+        $raw = trim((string) ($this->fields['server_whitelist'] ?? ''));
+        if ($raw === '') {
+            return true;
+        }
+        $tokens = array_filter(array_map('trim', preg_split('/[\s,;]+/', strtolower($raw))));
+        [, $id] = array_pad(explode(':', $srv['ref'], 2), 2, '');
+        $candidates = [strtolower($id), strtolower($srv['name'])];
+        if (str_contains($id, '/')) {
+            $candidates[] = strtolower(substr($id, strrpos($id, '/') + 1));
+        }
+        return (bool) array_intersect($tokens, $candidates);
+    }
+
+    /** Entité déterminée par les domaines du serveur (le premier domaine connu de GLPI l'emporte). */
+    public static function matchEntity(array $domains): ?array
     {
         global $DB;
+        foreach ($domains as $name) {
+            $row = $DB->request([
+                'FROM'  => 'glpi_domains',
+                'WHERE' => ['name' => strtolower((string) $name), 'is_deleted' => 0],
+                'LIMIT' => 1,
+            ])->current();
+            if ($row) {
+                return ['entities_id' => (int) $row['entities_id'], 'domain' => (string) $name];
+            }
+        }
+        return null;
+    }
 
+    /** Entités accessibles (pour le choix manuel). */
+    public static function getEntityChoices(): array
+    {
+        global $DB;
+        $out = [];
+        foreach ($DB->request([
+            'SELECT' => ['id', 'completename'],
+            'FROM'   => 'glpi_entities',
+            'WHERE'  => getEntitiesRestrictCriteria('glpi_entities', 'id', '', true),
+            'ORDER'  => 'completename',
+        ]) as $e) {
+            $out[] = ['id' => (int) $e['id'], 'name' => (string) $e['completename']];
+        }
+        return $out;
+    }
+
+    /**
+     * Recherche les serveurs de l'hébergeur et indique ceux à importer.
+     * @return array<int,array<string,mixed>> ref, name, product, type, status (linked|auto|manual), entities_id, domains, server_id
+     */
+    public static function scan(int $id): array
+    {
+        global $DB;
         $acc = new self();
         if (!$acc->getFromDB($id)) {
             throw new \RuntimeException("Hébergeur #$id introuvable.");
         }
         $provider = self::getProvider($id);
-
-        $res = ['servers_created' => 0, 'servers_existing' => 0, 'mailboxes_created' => 0, 'mailboxes_existing' => 0, 'errors' => []];
-        $entity    = (int) $acc->fields['entities_id'];
-        $recursive = (int) $acc->fields['is_recursive'];
-        $techUser  = (int) \Session::getLoginUserID();
-
+        $out = [];
         foreach ($provider->listServers() as $srv) {
-            // 1. Serveur
+            if (!$acc->isWhitelisted($srv)) {
+                continue;
+            }
             $row = $DB->request([
                 'FROM'  => MailServer::getTable(),
                 'WHERE' => ['mailaccounts_id' => $id, 'provider_ref' => $srv['ref']],
             ])->current();
-
+            $item = $srv + ['status' => 'linked', 'entities_id' => 0, 'domains' => [], 'server_id' => 0];
             if ($row) {
-                $serverId = (int) $row['id'];
-                $res['servers_existing']++;
-            } else {
-                $server   = new MailServer();
-                $serverId = (int) $server->add([
-                    'name'            => $srv['name'] . ' (' . $srv['product'] . ')',
-                    'server_type'     => $srv['type'],
-                    'mailaccounts_id' => $id,
-                    'provider_ref'    => $srv['ref'],
-                    'users_id_tech'   => $techUser,
-                    'entities_id'     => $entity,
-                    'is_recursive'    => $recursive,
-                    'is_active'       => 1,
-                    'comment'         => sprintf('Créé par synchronisation depuis %s.', $acc->fields['name']),
-                ]);
-                if ($serverId <= 0) {
-                    $res['errors'][] = 'Serveur non créé : ' . $srv['name'];
-                    continue;
-                }
-                $res['servers_created']++;
+                $item['server_id'] = (int) $row['id'];
+                $out[] = $item;
+                continue;
             }
-
-            // 2. Boîtes du serveur
             try {
-                $boxes = $provider->listMailboxes($srv['ref']);
+                $d = $provider->getServerDetails($srv['ref']);
+            } catch (\Throwable $e) {
+                $d = ['domains' => []];
+            }
+            $item['domains'] = $d['domains'] ?? [];
+            $m = self::matchEntity($item['domains']);
+            $item['status']      = $m ? 'auto' : 'manual';
+            $item['entities_id'] = $m ? $m['entities_id'] : 0;
+            $out[] = $item;
+        }
+        return $out;
+    }
+
+    /**
+     * Importe les serveurs choisis. $selection : ref => entities_id (0 = automatique, sinon choisi par l'utilisateur).
+     * @return array{created:int,skipped:int,errors:string[]}
+     */
+    public static function importServers(int $id, array $selection): array
+    {
+        $acc = new self();
+        if (!$acc->getFromDB($id)) {
+            throw new \RuntimeException("Hébergeur #$id introuvable.");
+        }
+        $provider = self::getProvider($id);
+        $res = ['created' => 0, 'skipped' => 0, 'errors' => []];
+        $known = [];
+        foreach ($provider->listServers() as $srv) {
+            $known[$srv['ref']] = $srv;
+        }
+        foreach ($selection as $ref => $entityId) {
+            $ref = (string) $ref;
+            if (!isset($known[$ref]) || !$acc->isWhitelisted($known[$ref])) {
+                $res['skipped']++;
+                continue;
+            }
+            $srv = $known[$ref];
+            try {
+                $d = $provider->getServerDetails($ref);
             } catch (\Throwable $e) {
                 $res['errors'][] = $srv['name'] . ' : ' . $e->getMessage();
                 continue;
             }
-            foreach ($boxes as $box) {
-                $email = strtolower(trim((string) $box['email']));
-                if ($email === '') {
-                    continue;
-                }
-                $exists = $DB->request([
-                    'FROM'  => MailObject::getTable(),
-                    'WHERE' => ['email' => $email, 'mail_type' => MailObject::TYPE_MAILBOX],
-                ])->current();
-                if ($exists) {
-                    $res['mailboxes_existing']++;
-                    continue;
-                }
-                $obj = new MailObject();
-                $oid = (int) $obj->add([
-                    'mail_type'          => MailObject::TYPE_MAILBOX,
-                    'email'              => $email,
-                    'mailservers_id_in'  => $serverId,
-                    'mailservers_id_out' => $serverId,
-                    'entities_id'        => $entity,
-                    'is_recursive'       => $recursive,
-                    'is_active'          => 1,
-                ]);
-                if ($oid > 0) {
-                    $res['mailboxes_created']++;
-                } else {
-                    $res['errors'][] = 'Boîte non créée : ' . $email;
-                }
+            $entityId = (int) $entityId;
+            $m = self::matchEntity($d['domains'] ?? []);
+            if ($m) {
+                $entityId = $m['entities_id'];
+            } elseif ($entityId <= 0) {
+                $res['skipped']++;
+                $res['errors'][] = $srv['name'] . ' : entité non déterminée (aucun domaine connu de GLPI) — choisissez une entité.';
+                continue;
+            }
+            $server = new MailServer();
+            $sid = (int) $server->add([
+                'name'            => $d['name'] !== '' ? $d['name'] : $srv['name'],
+                'server_type'     => $srv['type'],
+                'mailaccounts_id' => $id,
+                'provider_ref'    => $ref,
+                'users_id_tech'   => (int) \Session::getLoginUserID(),
+                'entities_id'     => $entityId,
+                'is_recursive'    => (int) $acc->fields['is_recursive'],
+                'bill_notice_months'  => (int) ($acc->fields['renewal_months'] ?? 1),
+                'bill_renewal_months' => (int) ($acc->fields['renewal_duration_months'] ?? 12),
+                'comment'         => sprintf('Importé depuis %s.', $acc->fields['name']),
+            ]);
+            if ($sid <= 0) {
+                $res['errors'][] = 'Serveur non créé : ' . $srv['name'];
+                continue;
+            }
+            $server->getFromDB($sid);
+            $server->syncFromProvider($d);
+            $res['created']++;
+        }
+        $acc->update(['id' => $id, 'last_sync_at' => date('Y-m-d H:i:s')]);
+        return $res;
+    }
+
+    /** Synchronisation rapide : met à jour les serveurs déjà importés. */
+    public static function refreshServers(int $id): array
+    {
+        global $DB;
+        $provider = self::getProvider($id);
+        $res = ['updated' => 0, 'errors' => []];
+        foreach ($DB->request(['FROM' => MailServer::getTable(), 'WHERE' => ['mailaccounts_id' => $id]]) as $row) {
+            $server = new MailServer();
+            $server->getFromDB((int) $row['id']);
+            try {
+                $server->syncFromProvider($provider->getServerDetails((string) $row['provider_ref']));
+                $res['updated']++;
+            } catch (\Throwable $e) {
+                $res['errors'][] = $row['name'] . ' : ' . $e->getMessage();
             }
         }
-
+        $acc = new self();
         $acc->update(['id' => $id, 'last_sync_at' => date('Y-m-d H:i:s')]);
         return $res;
     }

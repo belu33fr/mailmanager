@@ -83,7 +83,7 @@ class OvhMailProvider implements MailProviderInterface
     public function diagnose(): array
     {
         $lines = [];
-        foreach (['/email/domain' => 'MX Plan', '/email/pro' => 'Email Pro', '/email/exchange' => 'Exchange hébergé'] as $path => $label) {
+        foreach (['/email/mxplan' => 'MX Plan', '/email/domain' => 'Email domaine (MX)', '/email/pro' => 'Email Pro', '/email/exchange' => 'Exchange hébergé'] as $path => $label) {
             try {
                 $r = $this->get($path);
                 $lines[] = sprintf('%s : %d service(s)', $label, is_array($r) ? count($r) : 0);
@@ -100,9 +100,13 @@ class OvhMailProvider implements MailProviderInterface
     {
         $servers = [];
 
-        // MX Plan : un « serveur » par domaine de messagerie
+        // MX Plan (service /email/mxplan)
+        foreach ($this->listOrEmpty('/email/mxplan') as $svc) {
+            $servers[] = ['ref' => 'mxplan:' . $svc, 'name' => (string) $svc, 'type' => 'standard', 'product' => 'MX Plan'];
+        }
+        // Messagerie incluse dans un hébergement / domaine (/email/domain) : un « serveur » par domaine
         foreach ($this->listOrEmpty('/email/domain') as $domain) {
-            $servers[] = ['ref' => 'mxplan:' . $domain, 'name' => (string) $domain, 'type' => 'standard', 'product' => 'MX Plan'];
+            $servers[] = ['ref' => 'maildomain:' . $domain, 'name' => (string) $domain, 'type' => 'standard', 'product' => 'Email domaine (MX)'];
         }
         // Email Pro : un service par offre
         foreach ($this->listOrEmpty('/email/pro') as $svc) {
@@ -128,6 +132,13 @@ class OvhMailProvider implements MailProviderInterface
         $boxes = [];
 
         if ($product === 'mxplan') {
+            foreach ($this->listOrEmpty('/email/mxplan/' . rawurlencode($id) . '/account') as $acc) {
+                $mail = is_array($acc) ? (string) ($acc['primaryEmailAddress'] ?? '') : (string) $acc;
+                if ($mail !== '') {
+                    $boxes[] = ['ref' => $mail, 'email' => $mail];
+                }
+            }
+        } elseif ($product === 'maildomain') {
             foreach ($this->listOrEmpty('/email/domain/' . rawurlencode($id) . '/account') as $acc) {
                 $boxes[] = ['ref' => $acc . '@' . $id, 'email' => $acc . '@' . $id];
             }
@@ -145,6 +156,158 @@ class OvhMailProvider implements MailProviderInterface
             }
         }
         return $boxes;
+    }
+
+    public function getServerDetails(string $serverRef): array
+    {
+        [$product, $id] = array_pad(explode(':', $serverRef, 2), 2, '');
+        $q = static fn(string $v): string => rawurlencode($v);
+
+        $raw = [];
+        $domains = [];
+        switch ($product) {
+            case 'mxplan':
+                $base = '/email/mxplan/' . $q($id);
+                $raw['service']     = $this->tryGet($base);
+                $raw['server']      = $this->tryGet($base . '/server');
+                $raw['serviceInfos'] = $this->tryGet($base . '/serviceInfos');
+                $domains            = $this->listOrEmpty($base . '/domain');
+                break;
+            case 'emailpro':
+                $base = '/email/pro/' . $q($id);
+                $raw['service']     = $this->tryGet($base);
+                $raw['server']      = $this->tryGet($base . '/server');
+                $raw['serviceInfos'] = $this->tryGet($base . '/serviceInfos');
+                $domains            = $this->listOrEmpty($base . '/domain');
+                break;
+            case 'exchange':
+                [$org, $svc] = array_pad(explode('/', $id, 2), 2, '');
+                $base = '/email/exchange/' . $q($org) . '/service/' . $q($svc);
+                $raw['service']     = $this->tryGet($base);
+                $raw['serviceInfos'] = $this->tryGet('/email/exchange/' . $q($org) . '/serviceInfos');
+                $domains            = $this->listOrEmpty($base . '/domain');
+                break;
+            case 'maildomain':
+                $base = '/email/domain/' . $q($id);
+                $raw['service']     = $this->tryGet($base);
+                $raw['summary']     = $this->tryGet($base . '/summary');
+                $raw['serviceInfos'] = $this->tryGet($base . '/serviceInfos');
+                $domains            = [$id];
+                break;
+            default:
+                throw new \RuntimeException('Référence serveur inconnue : ' . $serverRef);
+        }
+
+        $svc  = is_array($raw['service'] ?? null) ? $raw['service'] : [];
+        $flat = [];
+        foreach ($raw as $part => $data) {
+            if (is_array($data)) {
+                self::flatten($data, $part, $flat);
+            }
+        }
+
+        $domains = array_values(array_filter(array_map('strval', $domains)));
+        if (!$domains && !empty($svc['domain'])) {
+            $domains = [(string) $svc['domain']];
+        }
+
+        $state  = strtolower((string) ($svc['state'] ?? $svc['status'] ?? ''));
+        $active = $state === '' ? true : in_array($state, ['ok', 'active', 'actif', 'enabled'], true);
+
+        $expiration = (string) ($raw['serviceInfos']['expiration'] ?? '');
+        $fqdn = $this->firstString($flat, ['/(^|\.)(hostname|fqdn|host)$/i', '/server.*(name|host)/i']);
+        if ($fqdn === '' && !empty($raw['server']['ip'])) {
+            $fqdn = (string) $raw['server']['ip'];
+        }
+
+        $num = fn(array $patterns) => $this->firstNumber($flat, $patterns);
+        $cap = [
+            'mailbox'     => [$num(['/(max|allowed|quota).*(account|mailbox)/i', '/account.*max/i']), $num(['/(configured|current|used|count).*(account|mailbox)/i', '/account.*(configured|current|used|count)/i'])],
+            'redirect'    => [$num(['/(max|allowed).*redirect/i', '/redirect.*max/i']), $num(['/(configured|current|used|count).*redirect/i', '/redirect.*(current|used|count)/i'])],
+            'mailinglist' => [$num(['/(max|allowed).*mailing/i', '/mailing.*max/i']), $num(['/(configured|current|used|count).*mailing/i', '/mailing.*(current|used|count)/i'])],
+            'responder'   => [$num(['/(max|allowed).*responder/i', '/responder.*max/i']), $num(['/(configured|current|used|count).*responder/i', '/responder.*(current|used|count)/i'])],
+        ];
+
+        return [
+            'tech_name'  => $id,
+            'name'       => (string) ($svc['displayName'] ?? $svc['name'] ?? $id),
+            'active'     => $active,
+            'domains'    => $domains,
+            'fqdn'       => $fqdn,
+            'offer'      => (string) ($svc['offer'] ?? ''),
+            'expiration' => $expiration !== '' ? substr($expiration, 0, 10) : '',
+            'reference'  => (string) ($svc['offer'] ?? ''),
+            'security'   => [
+                'last_update'       => $this->firstString($flat, ['/lastupdate/i', '/lastmodif/i']),
+                'complexity'        => $this->firstBool($flat, ['/complexity/i']),
+                'min_length'        => $num(['/minpasswordlength/i', '/min.*length/i']),
+                'max_length'        => $num(['/maxpasswordlength/i', '/max.*length/i']),
+                'max_age'           => $num(['/maxpasswordage/i', '/max.*age/i']),
+                'min_age'           => $num(['/minpasswordage/i', '/min.*age/i']),
+                'lockout_threshold' => $num(['/lockoutthreshold/i', '/lockout.*(threshold|count)/i']),
+                'lockout_duration'  => $num(['/lockoutduration/i', '/lockout.*duration/i']),
+            ],
+            'capacity'   => $cap,
+            'raw'        => $raw,
+        ];
+    }
+
+    private function tryGet(string $path): mixed
+    {
+        try {
+            return $this->get($path);
+        } catch (\RuntimeException $e) {
+            return null;
+        }
+    }
+
+    /** Aplatit un tableau imbriqué : clés « partie.cle.sous-cle ». */
+    private static function flatten(array $data, string $prefix, array &$out): void
+    {
+        foreach ($data as $k => $v) {
+            $key = $prefix . '.' . $k;
+            if (is_array($v)) {
+                self::flatten($v, $key, $out);
+            } else {
+                $out[$key] = $v;
+            }
+        }
+    }
+
+    private function firstString(array $flat, array $patterns): string
+    {
+        foreach ($patterns as $re) {
+            foreach ($flat as $k => $v) {
+                if (is_string($v) && $v !== '' && preg_match($re, $k)) {
+                    return $v;
+                }
+            }
+        }
+        return '';
+    }
+
+    private function firstNumber(array $flat, array $patterns): int
+    {
+        foreach ($patterns as $re) {
+            foreach ($flat as $k => $v) {
+                if ((is_int($v) || (is_string($v) && is_numeric($v))) && preg_match($re, $k)) {
+                    return (int) $v;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private function firstBool(array $flat, array $patterns): bool
+    {
+        foreach ($patterns as $re) {
+            foreach ($flat as $k => $v) {
+                if ((is_bool($v) || is_int($v)) && preg_match($re, $k)) {
+                    return (bool) $v;
+                }
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------

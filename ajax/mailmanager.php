@@ -7,7 +7,7 @@
  *   action=account_user&accounts_id=N   utilisateur GLPI rattaché à un compte (plugin Accounts)
  *   action=user_info&users_id=N         données d'un utilisateur pour pré-remplir la boîte
  *   action=user_by_email&email=...      utilisateur GLPI portant cette adresse
- *   (POST) action=account_test&id=N   test de connexion d'un hébergeur (identifiants enregistrés)
+ *   (POST) action=account_scan|account_import|account_refresh|server_sync ; action=account_test&id=N   test de connexion d'un hébergeur (identifiants enregistrés)
  *   action=link_url&items_id=N&ref=l:ID|m:ID   URL résolue du webmail (lien externe ou local)
  * Écriture (POST, jeton CSRF en en-tête X-Glpi-Csrf-Token) :
  *   action=user_create                  création rapide d'un utilisateur
@@ -297,7 +297,9 @@ try {
             }
 
         // --------------------------------------------------------------
-        case 'account_sync':
+        case 'account_scan':
+        case 'account_import':
+        case 'account_refresh':
             if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
                 mm_json(['error' => 'POST required'], 405);
             }
@@ -308,13 +310,36 @@ try {
             }
             try {
                 @set_time_limit(300);
-                $r = MailAccount::sync($accId);
+                if ($action === 'account_scan') {
+                    mm_json(['success' => true, 'servers' => MailAccount::scan($accId), 'entities' => MailAccount::getEntityChoices()]);
+                }
+                if ($action === 'account_import') {
+                    $sel = json_decode((string) ($_POST['selection'] ?? '{}'), true);
+                    $r   = MailAccount::importServers($accId, is_array($sel) ? $sel : []);
+                    mm_pop_messages();
+                    mm_json(['success' => true, 'summary' => [sprintf('Serveurs importés : %d', $r['created']), sprintf('Ignorés : %d', $r['skipped'])], 'errors' => $r['errors']]);
+                }
+                $r = MailAccount::refreshServers($accId);
                 mm_pop_messages();
-                $lines = [
-                    sprintf('Serveurs : %d créé(s), %d déjà présent(s)', $r['servers_created'], $r['servers_existing']),
-                    sprintf('Boîtes : %d créée(s), %d déjà présente(s)', $r['mailboxes_created'], $r['mailboxes_existing']),
-                ];
-                mm_json(['success' => true, 'summary' => $lines, 'errors' => $r['errors']]);
+                mm_json(['success' => true, 'summary' => [sprintf('Serveurs mis à jour : %d', $r['updated'])], 'errors' => $r['errors']]);
+            } catch (\Throwable $e) {
+                mm_json(['success' => false, 'message' => $e->getMessage()]);
+            }
+
+        // --------------------------------------------------------------
+        case 'server_sync':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                mm_json(['error' => 'POST required'], 405);
+            }
+            $srv = new MailServer();
+            if (!$srv->getFromDB((int) ($_POST['id'] ?? 0)) || !$srv->canUpdateItem() || (int) $srv->fields['mailaccounts_id'] <= 0) {
+                mm_json(['success' => false, 'message' => __('Serveur non synchronisable ou droits insuffisants.', 'mailmanager')], 403);
+            }
+            try {
+                $provider = MailAccount::getProvider((int) $srv->fields['mailaccounts_id']);
+                $srv->syncFromProvider($provider->getServerDetails((string) $srv->fields['provider_ref']));
+                mm_pop_messages();
+                mm_json(['success' => true, 'summary' => ['Serveur synchronisé.']]);
             } catch (\Throwable $e) {
                 mm_json(['success' => false, 'message' => $e->getMessage()]);
             }

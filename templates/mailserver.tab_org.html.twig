@@ -52,11 +52,6 @@
 }) }}
 
 {{ mm.section(__('Rattachement', 'mailmanager'), 'ti ti-building') }}
-{# État #}
-{{ fields.dropdownField('State', 'states_id', item.fields['states_id'] ?? 0, __('État'), {
-    'display_emptychoice': true
-}) }}
-
 {# Groupe #}
 {{ fields.dropdownField('Group', 'groups_id', item.fields['groups_id'] ?? 0, __('Groupe propriétaire', 'mailmanager'), {
     'display_emptychoice': true,
