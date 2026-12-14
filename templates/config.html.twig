@@ -23,10 +23,34 @@
         </div>
 
         <div class="mb-3 row">
-            <label class="col-xxl-4 col-form-label">{{ __('Type de compte (plugin Accounts)', 'mailmanager') }}</label>
+            <label class="col-xxl-4 col-form-label">{{ __('Type de compte pour les boites mails', 'mailmanager') }}
+                <i class="ti ti-info-circle text-muted" data-bs-toggle="tooltip" title="{{ __('Type de compte (plugin Accounts) utilisé pour les comptes de connexion des boîtes mail.', 'mailmanager') }}"></i>
+            </label>
             <div class="col-xxl-8">
-                <input type="text" name="accounts_plugin_type" class="form-control"
-                       value="{{ accounts_plugin_type }}" {% if not canedit %}readonly{% endif %} />
+                <select name="accounts_plugin_type" class="form-select" {% if not canedit %}disabled{% endif %}>
+                    {% for t in account_types %}
+                        <option value="{{ t }}" {% if accounts_plugin_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                    {% if accounts_plugin_type not in account_types %}
+                        <option value="{{ accounts_plugin_type }}" selected>{{ accounts_plugin_type }}</option>
+                    {% endif %}
+                </select>
+            </div>
+        </div>
+
+        <div class="mb-3 row">
+            <label class="col-xxl-4 col-form-label">{{ __('Type de compte pour les Hebergeurs et Serveurs', 'mailmanager') }}
+                <i class="ti ti-info-circle text-muted" data-bs-toggle="tooltip" title="{{ __('Type de compte (plugin Accounts) des comptes Administrateur, Technicien et Financier des hébergeurs et des serveurs (en général « Fournisseur »).', 'mailmanager') }}"></i>
+            </label>
+            <div class="col-xxl-8">
+                <select name="supplier_account_type" class="form-select" {% if not canedit %}disabled{% endif %}>
+                    {% for t in account_types %}
+                        <option value="{{ t }}" {% if supplier_account_type == t %}selected{% endif %}>{{ t }}</option>
+                    {% endfor %}
+                    {% if supplier_account_type not in account_types %}
+                        <option value="{{ supplier_account_type }}" selected>{{ supplier_account_type }}</option>
+                    {% endif %}
+                </select>
             </div>
         </div>
 

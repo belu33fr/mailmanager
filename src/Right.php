@@ -15,6 +15,7 @@ class Right extends Profile
     const RIGHT_MAILACCOUNT = 'plugin_mailmanager_mailaccount';
     const RIGHT_MAILSERVER = 'plugin_mailmanager_mailserver';
     const RIGHT_MAILOBJECT = 'plugin_mailmanager_mailobject';
+    const RIGHT_MAILSERVER_CAPACITY = 'plugin_mailmanager_mailserver_capacity';
     const RIGHT_CONFIG     = 'plugin_mailmanager_config';
 
     public static function getTypeName($nb = 0): string
@@ -38,7 +39,7 @@ class Right extends Profile
             $profileRight = new ProfileRight();
             $dbu          = new DbUtils();
 
-            foreach ([self::RIGHT_MAILACCOUNT, self::RIGHT_MAILSERVER, self::RIGHT_MAILOBJECT, self::RIGHT_CONFIG] as $right) {
+            foreach ([self::RIGHT_MAILACCOUNT, self::RIGHT_MAILSERVER, self::RIGHT_MAILOBJECT, self::RIGHT_MAILSERVER_CAPACITY, self::RIGHT_CONFIG] as $right) {
                 if ($dbu->countElementsInTable('glpi_profilerights', ['profiles_id' => $ID, 'name' => $right]) === 0) {
                     $profileRight->add(['profiles_id' => $ID, 'name' => $right, 'rights' => 0]);
                 }
@@ -90,6 +91,12 @@ class Right extends Profile
                 'field'    => self::RIGHT_MAILSERVER,
             ],
             [
+                'itemtype' => MailServer::class,
+                'label'    => __('Serveurs mail — onglet Capacités', 'mailmanager'),
+                'field'    => self::RIGHT_MAILSERVER_CAPACITY,
+                'rights'   => [READ => __('Lire'), UPDATE => __('Modifier')],
+            ],
+            [
                 'itemtype' => MailObject::class,
                 'label'    => __('Boîtes mail / Objets mail', 'mailmanager'),
                 'field'    => self::RIGHT_MAILOBJECT,
@@ -112,18 +119,21 @@ class Right extends Profile
                 self::RIGHT_MAILACCOUNT => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILSERVER => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILOBJECT => ALLSTANDARDRIGHT,
+                self::RIGHT_MAILSERVER_CAPACITY => READ | UPDATE,
                 self::RIGHT_CONFIG     => READ | UPDATE,
             ],
             'Admin' => [
                 self::RIGHT_MAILACCOUNT => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILSERVER => ALLSTANDARDRIGHT,
                 self::RIGHT_MAILOBJECT => ALLSTANDARDRIGHT,
+                self::RIGHT_MAILSERVER_CAPACITY => READ,
                 self::RIGHT_CONFIG     => 0,
             ],
             'Observer' => [
                 self::RIGHT_MAILACCOUNT => READ,
                 self::RIGHT_MAILSERVER => READ,
                 self::RIGHT_MAILOBJECT => READ,
+                self::RIGHT_MAILSERVER_CAPACITY => READ,
                 self::RIGHT_CONFIG     => 0,
             ],
         ];
@@ -137,6 +147,7 @@ class Right extends Profile
                 self::RIGHT_MAILACCOUNT => 0,
                 self::RIGHT_MAILSERVER => 0,
                 self::RIGHT_MAILOBJECT => 0,
+                self::RIGHT_MAILSERVER_CAPACITY => 0,
                 self::RIGHT_CONFIG     => 0,
             ];
 

@@ -112,6 +112,7 @@ class MailServer extends CommonDBTM
                 'ajax_url'       => Plugin::getWebDir('mailmanager') . '/ajax/mailmanager.php',
                 'webmail'        => $this->getWebmailUi(),
                 'canedit'        => $this->canUpdateItem(),
+                'field_order'    => ['name'],
             ]
         );
 
@@ -511,14 +512,64 @@ class MailServer extends CommonDBTM
         if (!empty($d['expiration'])) {
             $in['bill_renewal_date'] = (string) $d['expiration'];
         }
-        if (trim((string) $this->fields['bill_reference']) === '' && !empty($d['reference'])) {
-            $in['bill_reference'] = (string) $d['reference'];
+
+        $in['provider_state'] = (string) ($d['state'] ?? '');
+        $spam = $d['spam'] ?? [];
+        foreach (['check_dkim', 'check_spf', 'delete_spam', 'delete_virus', 'put_in_junk', 'tag_spam', 'tag_virus'] as $k) {
+            $in['spam_' . $k] = !empty($spam[$k]) ? 1 : 0;
+        }
+
+        // Contacts et empreinte : uniquement s'ils ne sont pas déjà renseignés sur le serveur
+        $acc = new MailAccount();
+        if ((int) $this->fields['mailaccounts_id'] > 0 && $acc->getFromDB((int) $this->fields['mailaccounts_id'])) {
+            $entity = (int) $this->fields['entities_id'];
+            foreach (['admin' => 'acc_admin_id', 'tech' => 'acc_tech_id', 'billing' => 'acc_fin_id'] as $k => $col) {
+                if ((int) $this->fields[$col] > 0) {
+                    continue;
+                }
+                $id = $acc->resolveContactAccount((string) ($d['contacts'][$k] ?? ''), $entity);
+                if ($id <= 0) {
+                    $id = (int) $acc->fields[$col]; // valeur par défaut de la fiche hébergeur
+                }
+                if ($id > 0) {
+                    $in[$col] = $id;
+                }
+            }
+            if ((int) $this->fields['hashes_id'] <= 0) {
+                $h = $acc->resolveHashId($entity);
+                if ($h > 0) {
+                    $in['hashes_id'] = $h;
+                }
+            }
         }
 
         $in['provider_raw'] = json_encode($d['raw'] ?? [], JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
         $in['last_sync_at'] = date('Y-m-d H:i:s');
 
         $ok = $this->update($in);
+
+        // Webmail : lien dynamique déjà choisi => rien ; sinon lien local depuis l'URL de l'hébergeur
+        $url = trim((string) ($d['weburl'] ?? ''));
+        if ($url !== '' && (int) $this->fields['links_id_webmail'] <= 0 && (int) $this->fields['manuallinks_id_webmail'] <= 0) {
+            $this->getFromDB((int) $this->fields['id']);
+            $mlId = 0;
+            foreach (\ManualLink::getForItem($this) as $row) {
+                if (rtrim((string) $row['url'], '/') === rtrim($url, '/')) {
+                    $mlId = (int) $row['id'];
+                    break;
+                }
+            }
+            if ($mlId <= 0) {
+                $ml = new \ManualLink();
+                $mlId = (int) $ml->add([
+                    'name' => 'Webmail', 'url' => $url, 'open_window' => 1,
+                    'itemtype' => self::class, 'items_id' => (int) $this->fields['id'],
+                ]);
+            }
+            if ($mlId > 0) {
+                $this->update(['id' => (int) $this->fields['id'], 'webmail_ref' => 'm:' . $mlId]);
+            }
+        }
 
         // Domaines : rattache ceux que GLPI connaît
         $ids = [];

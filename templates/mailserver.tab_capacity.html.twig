@@ -7,15 +7,15 @@
 <div class="card-body">
 <div class="row flex-row">
 
-{{ fields.textField('cap_offer', item.fields['cap_offer'] ?? '', __('Type d\'offre de serveur', 'mailmanager')) }}
-{{ fields.numberField('cap_mailbox_max', item.fields['cap_mailbox_max'] ?? 0, __('Nombre de boîtes maximum', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_mailbox_used', item.fields['cap_mailbox_used'] ?? 0, __('Nombre de boîtes en service', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_redirect_max', item.fields['cap_redirect_max'] ?? 0, __('Nombre de redirections maximum', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_redirect_used', item.fields['cap_redirect_used'] ?? 0, __('Nombre de redirections en service', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_mailinglist_max', item.fields['cap_mailinglist_max'] ?? 0, __('Nombre de mailing-listes maximum', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_mailinglist_used', item.fields['cap_mailinglist_used'] ?? 0, __('Nombre de mailing-listes en service', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_responder_max', item.fields['cap_responder_max'] ?? 0, __('Nombre de répondeurs maximum', 'mailmanager'), {'min': 0}) }}
-{{ fields.numberField('cap_responder_used', item.fields['cap_responder_used'] ?? 0, __('Nombre de répondeurs en service', 'mailmanager'), {'min': 0}) }}
+{{ fields.textField('cap_offer', item.fields['cap_offer'] ?? '', __('Type d\'offre de serveur', 'mailmanager'), {'disabled': not canedit}) }}
+{{ fields.numberField('cap_mailbox_max', item.fields['cap_mailbox_max'] ?? 0, __('Nombre de boîtes maximum', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_mailbox_used', item.fields['cap_mailbox_used'] ?? 0, __('Nombre de boîtes en service', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_redirect_max', item.fields['cap_redirect_max'] ?? 0, __('Nombre de redirections maximum', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_redirect_used', item.fields['cap_redirect_used'] ?? 0, __('Nombre de redirections en service', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_mailinglist_max', item.fields['cap_mailinglist_max'] ?? 0, __('Nombre de mailing-listes maximum', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_mailinglist_used', item.fields['cap_mailinglist_used'] ?? 0, __('Nombre de mailing-listes en service', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_responder_max', item.fields['cap_responder_max'] ?? 0, __('Nombre de répondeurs maximum', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
+{{ fields.numberField('cap_responder_used', item.fields['cap_responder_used'] ?? 0, __('Nombre de répondeurs en service', 'mailmanager'), {'min': 0, 'disabled': not canedit}) }}
 
 </div>
 {% if canedit %}

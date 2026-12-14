@@ -1,0 +1,25 @@
+{% import "components/form/fields_macros.html.twig" as fields %}
+{% if canedit %}
+<form method="post" action="{{ form_url }}" data-track-changes="true">
+    <input type="hidden" name="id" value="{{ item.fields['id'] }}" />
+    <input type="hidden" name="_glpi_csrf_token" value="{{ csrf_token() }}" />
+{% endif %}
+<div class="card-body">
+<div class="row flex-row">
+
+{{ fields.dropdownYesNo('spam_check_dkim', item.fields['spam_check_dkim'] ?? 0, __('Vérifier DKIM', 'mailmanager')) }}
+{{ fields.dropdownYesNo('spam_check_spf', item.fields['spam_check_spf'] ?? 0, __('Vérifier SPF', 'mailmanager')) }}
+{{ fields.dropdownYesNo('spam_delete_spam', item.fields['spam_delete_spam'] ?? 0, __('Supprimer les spams', 'mailmanager')) }}
+{{ fields.dropdownYesNo('spam_delete_virus', item.fields['spam_delete_virus'] ?? 0, __('Supprimer les virus', 'mailmanager')) }}
+{{ fields.dropdownYesNo('spam_put_in_junk', item.fields['spam_put_in_junk'] ?? 0, __('Placer dans les indésirables', 'mailmanager')) }}
+{{ fields.dropdownYesNo('spam_tag_spam', item.fields['spam_tag_spam'] ?? 0, __('Marquer les spams', 'mailmanager')) }}
+{{ fields.dropdownYesNo('spam_tag_virus', item.fields['spam_tag_virus'] ?? 0, __('Marquer les virus', 'mailmanager')) }}
+
+</div>
+{% if canedit %}
+<div class="d-flex justify-content-end gap-2 mt-3">
+    <button type="submit" name="update" value="1" class="btn btn-primary"><i class="ti ti-device-floppy me-1"></i>{{ _x('button', 'Save') }}</button>
+</div>
+{% endif %}
+</div>
+{% if canedit %}</form>{% endif %}

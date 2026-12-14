@@ -548,7 +548,24 @@
         }, true);
     }
 
-    function tryInit() { initDomains(); initTechContact(); initParams(); initProtocols(); initWebmail(); }
+    // Fiche serveur : petit « i » d'aide à côté du libellé Nom
+    function initNameHelp() {
+        var h = document.getElementById('mm-name-help');
+        if (!h || h.dataset.mmInit === '1') return;
+        var input = document.querySelector('input[name="name"]');
+        var label = input && (input.id ? document.querySelector('label[for="' + input.id + '"]') : null);
+        if (!label) return;
+        h.dataset.mmInit = '1';
+        var i = document.createElement('i');
+        i.className = 'ti ti-info-circle text-muted ms-1';
+        i.setAttribute('title', h.getAttribute('data-text') || '');
+        i.setAttribute('data-bs-toggle', 'tooltip');
+        label.appendChild(i);
+        if (window.bootstrap && window.bootstrap.Tooltip) { new window.bootstrap.Tooltip(i); }
+    }
+
+    function tryInit() {
+        initNameHelp(); initDomains(); initTechContact(); initParams(); initProtocols(); initWebmail(); }
     tryInit();
     document.addEventListener('DOMContentLoaded', tryInit);
     if (window.MutationObserver) {

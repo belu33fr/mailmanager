@@ -37,7 +37,7 @@ interface MailProviderInterface
 
     /**
      * Détails d'un serveur (produit mail) chez l'hébergeur. Clés (toutes optionnelles sauf tech_name) :
-     * tech_name, name, active(bool), domains(string[]), fqdn, offer, expiration(Y-m-d), reference,
+     * tech_name, name, active(bool), state, domains(string[]), fqdn, weburl, offer, expiration(Y-m-d), spam[...], contacts[admin,tech,billing],
      * security[last_update,complexity,min_length,max_length,max_age,min_age,lockout_threshold,lockout_duration],
      * capacity[mailbox|redirect|mailinglist|responder => [max,used]], raw(array brut, pour diagnostic).
      */

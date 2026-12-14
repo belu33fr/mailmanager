@@ -294,6 +294,18 @@ function plugin_mailmanager_install(): bool
         'bill_renewal_date'     => 'DATE DEFAULT NULL',
         'bill_renewal_months'   => 'INT NOT NULL DEFAULT 12',
         'bill_notice_months'    => 'INT NOT NULL DEFAULT 1',
+        'provider_state'        => "VARCHAR(50) NOT NULL DEFAULT ''",
+        'spam_check_dkim'       => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'spam_check_spf'        => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'spam_delete_spam'      => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'spam_delete_virus'     => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'spam_put_in_junk'      => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'spam_tag_spam'         => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'spam_tag_virus'        => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'acc_admin_id'          => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'acc_tech_id'           => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'acc_fin_id'            => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'hashes_id'             => 'INT UNSIGNED NOT NULL DEFAULT 0',
     ];
     foreach ($cols as $col => $def) {
         if ($DB->tableExists($srvT0) && !$DB->fieldExists($srvT0, $col)) {
@@ -305,6 +317,10 @@ function plugin_mailmanager_install(): bool
         'server_whitelist'        => 'TEXT',
         'renewal_months'          => 'INT NOT NULL DEFAULT 1',
         'renewal_duration_months' => 'INT NOT NULL DEFAULT 12',
+        'acc_admin_id'            => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'acc_tech_id'             => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'acc_fin_id'              => 'INT UNSIGNED NOT NULL DEFAULT 0',
+        'contact_hashes_id'       => 'INT UNSIGNED NOT NULL DEFAULT 0',
     ];
     foreach ($accCols as $col => $def) {
         if ($DB->tableExists($accT0) && !$DB->fieldExists($accT0, $col)) {

@@ -86,6 +86,38 @@ class Config extends CommonDBTM
         return $plain !== false ? $plain : '';
     }
 
+    /** Types de compte du plugin Accounts (noms), pour les listes déroulantes de la configuration. */
+    public static function getAccountTypeNames(): array
+    {
+        global $DB;
+        if (!$DB->tableExists('glpi_plugin_accounts_accounttypes')) {
+            return [];
+        }
+        $names = [];
+        foreach ($DB->request(['SELECT' => ['name'], 'FROM' => 'glpi_plugin_accounts_accounttypes', 'ORDER' => 'name']) as $r) {
+            $names[] = (string) $r['name'];
+        }
+        return $names;
+    }
+
+    /** Nom du type de compte « Hébergeurs et Serveurs » (comptes administrateur, technicien, financier). */
+    public static function getSupplierAccountType(): string
+    {
+        $v = trim((string) self::getConfig('supplier_account_type', 'Fournisseur'));
+        return $v !== '' ? $v : 'Fournisseur';
+    }
+
+    /** ID du type de compte « Hébergeurs et Serveurs » (0 si introuvable). */
+    public static function getSupplierAccountTypeId(): int
+    {
+        global $DB;
+        if (!$DB->tableExists('glpi_plugin_accounts_accounttypes')) {
+            return 0;
+        }
+        $row = $DB->request(['FROM' => 'glpi_plugin_accounts_accounttypes', 'WHERE' => ['name' => self::getSupplierAccountType()]])->current();
+        return $row ? (int) $row['id'] : 0;
+    }
+
     public function display($options = []): void
     {
         $canedit = \Session::haveRight(Right::RIGHT_CONFIG, UPDATE);
@@ -96,6 +128,8 @@ class Config extends CommonDBTM
                 'canedit'              => $canedit,
                 'default_server_type'  => self::getConfig('default_server_type', 'imap'),
                 'accounts_plugin_type' => self::getConfig('accounts_plugin_type', 'mail'),
+                'supplier_account_type' => self::getSupplierAccountType(),
+                'account_types'        => self::getAccountTypeNames(),
                 'config_url'           => \Plugin::getWebDir('mailmanager') . '/front/config.php',
             ]
         );
@@ -104,7 +138,7 @@ class Config extends CommonDBTM
     public static function save(array $input): void
     {
         global $DB;
-        $allowed = ['default_server_type', 'accounts_plugin_type'];
+        $allowed = ['default_server_type', 'accounts_plugin_type', 'supplier_account_type'];
         foreach ($allowed as $key) {
             if (!isset($input[$key])) continue;
             $existing = $DB->request([

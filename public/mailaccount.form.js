@@ -115,7 +115,10 @@
                 cell = '<span class="badge bg-secondary">Déjà importé</span>';
             } else if (s.status === 'auto') {
                 check = '<input type="checkbox" class="mm-scan-chk" data-ref="' + esc(s.ref) + '" checked />';
-                cell = '<span class="badge bg-success">Entité déterminée</span> ' + esc(entName[s.entities_id] || ('#' + s.entities_id));
+                cell = '<span class="mm-ent-auto"><span class="badge bg-success">Entité déterminée</span> ' + esc(entName[s.entities_id] || ('#' + s.entities_id)) +
+                    ' <button type="button" class="btn btn-sm btn-outline-secondary mm-ent-edit ms-1" data-ref="' + esc(s.ref) + '" title="Modifier l\'entité de rattachement"><i class="ti ti-edit"></i></button></span>' +
+                    '<span class="mm-ent-pick d-none"><select class="form-select form-select-sm mm-scan-ent-opt" data-ref="' + esc(s.ref) + '"><option value="0">-- Entité du domaine --</option>' +
+                    ents.map(function (e) { return '<option value="' + e.id + '">' + esc(e.name) + '</option>'; }).join('') + '</select></span>';
             } else {
                 check = '<input type="checkbox" class="mm-scan-chk" data-ref="' + esc(s.ref) + '" />';
                 cell = '<select class="form-select form-select-sm mm-scan-ent" data-ref="' + esc(s.ref) + '"><option value="0">-- Choisir une entité --</option>' +
@@ -133,6 +136,14 @@
     }
 
     document.addEventListener('click', function (e) {
+        var edit = e.target.closest ? e.target.closest('.mm-ent-edit') : null;
+        if (edit) {
+            e.preventDefault();
+            var cellEl = edit.closest('td');
+            cellEl.querySelector('.mm-ent-auto').classList.add('d-none');
+            cellEl.querySelector('.mm-ent-pick').classList.remove('d-none');
+            return;
+        }
         var d = window.mailmanagerAccount;
         var scanBtn = e.target.closest ? e.target.closest('#mm-acc-scan') : null;
         var impBtn = e.target.closest ? e.target.closest('#mm-scan-import') : null;
@@ -154,7 +165,8 @@
         box.querySelectorAll('.mm-scan-chk:checked').forEach(function (c) {
             var ref = c.getAttribute('data-ref');
             var entSel = box.querySelector('.mm-scan-ent[data-ref="' + ref.replace(/"/g, '\\"') + '"]');
-            var ent = entSel ? parseInt(entSel.value, 10) || 0 : 0;
+            var optSel = box.querySelector('.mm-scan-ent-opt[data-ref="' + ref.replace(/"/g, '\\"') + '"]');
+            var ent = entSel ? parseInt(entSel.value, 10) || 0 : (optSel ? parseInt(optSel.value, 10) || 0 : 0);
             if (entSel && ent <= 0) { missing = true; }
             sel[ref] = ent;
         });

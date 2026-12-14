@@ -11,14 +11,22 @@
 {% endif %}
 
 {% if not item.isNewItem() %}
-{{ fields.field('mm_name_info', '<span class="text-muted small"><i class="ti ti-info-circle me-1"></i>' ~ __('Le nom est modifiable pour être plus parlant dans GLPI. S\'il est vide, le nom de l\'hébergeur est repris à la prochaine synchronisation.', 'mailmanager') ~ '</span>', '') }}
+{# Info affichée par un « i » à côté du libellé Nom (posé par public/mailserver.form.js) #}
+<span id="mm-name-help" class="d-none" data-text="{{ __('Le nom est modifiable pour être plus parlant dans GLPI. S\'il est vide, le nom de l\'hébergeur est repris à la prochaine synchronisation.', 'mailmanager') }}"></span>
 
 {{ fields.textField('tech_name', item.fields['tech_name'] ?? '', __('Nom technique', 'mailmanager'), {
     'disabled': item.fields['mailaccounts_id'] > 0,
-    'helper': __('Identifiant du service chez l\'hébergeur (non modifiable pour un serveur synchronisé).', 'mailmanager')
+    'helper': __('Identifiant du service chez l\'hébergeur (non modifiable pour un serveur synchronisé). Il sert à le retrouver avec certitude.', 'mailmanager')
 }) }}
 
-{{ fields.dropdownYesNo('is_active', item.fields['is_active'] ?? 1, __('Actif', 'mailmanager')) }}
+{{ fields.dropdownYesNo('is_active', item.fields['is_active'] ?? 1, __('Actif', 'mailmanager'), {
+    'helper': __('Le serveur est-il en service ? Fourni par l\'hébergeur lors de la synchronisation.', 'mailmanager')
+}) }}
+
+{{ fields.textField('provider_state', item.fields['provider_state'] ?? '', __('État du serveur', 'mailmanager'), {
+    'disabled': item.fields['mailaccounts_id'] > 0,
+    'helper': __('État brut du service chez l\'hébergeur (ex. ok). Mis à jour à chaque synchronisation.', 'mailmanager')
+}) }}
 
 {% if item.fields['mailaccounts_id'] > 0 %}
 <div class="col-12" id="mm-srv-sync-root">

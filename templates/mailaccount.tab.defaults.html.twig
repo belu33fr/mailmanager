@@ -1,11 +1,25 @@
 {% import "components/form/fields_macros.html.twig" as fields %}
 
-{# Onglet Valeurs par défaut : copiées dans les serveurs à l'importation #}
+{# Onglet Valeurs par défaut : contacts, empreinte et facturation copiés dans les serveurs à l'importation #}
 <div class="card-body">
     <form method="post" action="{{ item.getFormURL() }}" data-track-changes="true">
         <input type="hidden" name="id" value="{{ item.fields['id'] }}">
 
         <div class="row">
+            {% if accounts_class %}
+            {{ fields.dropdownField(accounts_class, 'acc_admin_id', item.fields['acc_admin_id'] ?? 0, __('Administrateur', 'mailmanager'), {'display_emptychoice': true, 'condition': accounts_type_condition}) }}
+            {{ fields.dropdownField(accounts_class, 'acc_tech_id', item.fields['acc_tech_id'] ?? 0, __('Technicien', 'mailmanager'), {'display_emptychoice': true, 'condition': accounts_type_condition}) }}
+            {{ fields.dropdownField(accounts_class, 'acc_fin_id', item.fields['acc_fin_id'] ?? 0, __('Financier', 'mailmanager'), {'display_emptychoice': true, 'condition': accounts_type_condition}) }}
+            {% else %}
+            <div class="alert alert-warning"><i class="ti ti-alert-triangle me-2"></i>{{ __('Plugin Accounts requis pour les contacts.', 'mailmanager') }}</div>
+            {% endif %}
+            {% if hashes_class %}
+            {{ fields.dropdownField(hashes_class, 'contact_hashes_id', item.fields['contact_hashes_id'] ?? 0, __('Empreinte', 'mailmanager'), {
+                'display_emptychoice': true,
+                'helper': __('Empreinte par défaut (clé de chiffrement du plugin Accounts) si aucune n\'est trouvée en remontant la hiérarchie des entités du serveur.', 'mailmanager')
+            }) }}
+            {% endif %}
+
             {{ fields.numberField('renewal_months', item.fields['renewal_months'] ?? 1, __('Préavis de facturation (mois)', 'mailmanager'), {
                 'min': 0, 'max': 12,
                 'helper': __('Copié dans le champ « Préavis de facturation » des serveurs importés.', 'mailmanager')

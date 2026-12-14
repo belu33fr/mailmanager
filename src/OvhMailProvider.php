@@ -211,14 +211,25 @@ class OvhMailProvider implements MailProviderInterface
             $domains = [(string) $svc['domain']];
         }
 
-        $state  = strtolower((string) ($svc['state'] ?? $svc['status'] ?? ''));
+        $rawState = (string) ($svc['state'] ?? $svc['status'] ?? '');
+        $state  = strtolower($rawState);
         $active = $state === '' ? true : in_array($state, ['ok', 'active', 'actif', 'enabled'], true);
 
         $expiration = (string) ($raw['serviceInfos']['expiration'] ?? '');
-        $fqdn = $this->firstString($flat, ['/(^|\.)(hostname|fqdn|host)$/i', '/server.*(name|host)/i']);
+        // Adresse du serveur : « hostname » + « domain » de /email/mxplan/{service}
+        $host = trim((string) ($svc['hostname'] ?? ''));
+        $dom  = trim((string) ($svc['domain'] ?? ''));
+        if ($host !== '' && $dom !== '') {
+            $fqdn = str_contains($host, '.') ? $host : $host . '.' . $dom;
+        } else {
+            $fqdn = $host !== '' ? $host : $this->firstString($flat, ['/(^|\.)(fqdn)$/i', '/server.*(name|host)/i']);
+        }
         if ($fqdn === '' && !empty($raw['server']['ip'])) {
             $fqdn = (string) $raw['server']['ip'];
         }
+        $weburl = trim((string) ($svc['webUrl'] ?? $svc['weburl'] ?? $this->firstString($flat, ['/weburl/i'])));
+        $spamCfg = is_array($svc['spamAndVirusConfiguration'] ?? null) ? $svc['spamAndVirusConfiguration'] : [];
+        $si = is_array($raw['serviceInfos'] ?? null) ? $raw['serviceInfos'] : [];
 
         $num = fn(array $patterns) => $this->firstNumber($flat, $patterns);
         $cap = [
@@ -230,13 +241,28 @@ class OvhMailProvider implements MailProviderInterface
 
         return [
             'tech_name'  => $id,
+            'state'      => $rawState,
+            'weburl'     => $weburl,
+            'spam'       => [
+                'check_dkim'   => !empty($spamCfg['checkDKIM']),
+                'check_spf'    => !empty($spamCfg['checkSPF']),
+                'delete_spam'  => !empty($spamCfg['deleteSpam']),
+                'delete_virus' => !empty($spamCfg['deleteVirus']),
+                'put_in_junk'  => !empty($spamCfg['putInJunk']),
+                'tag_spam'     => !empty($spamCfg['tagSpam']),
+                'tag_virus'    => !empty($spamCfg['tagVirus']),
+            ],
+            'contacts'   => [
+                'admin'   => (string) ($si['contactAdmin'] ?? ''),
+                'tech'    => (string) ($si['contactTech'] ?? ''),
+                'billing' => (string) ($si['contactBilling'] ?? ''),
+            ],
             'name'       => (string) ($svc['displayName'] ?? $svc['name'] ?? $id),
             'active'     => $active,
             'domains'    => $domains,
             'fqdn'       => $fqdn,
             'offer'      => (string) ($svc['offer'] ?? ''),
             'expiration' => $expiration !== '' ? substr($expiration, 0, 10) : '',
-            'reference'  => (string) ($svc['offer'] ?? ''),
             'security'   => [
                 'last_update'       => $this->firstString($flat, ['/lastupdate/i', '/lastmodif/i']),
                 'complexity'        => $this->firstBool($flat, ['/complexity/i']),

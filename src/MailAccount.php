@@ -89,7 +89,12 @@ class MailAccount extends CommonDBTM
             }
         }
 
+        $typeId = Config::getSupplierAccountTypeId();
+
         return [
+            'accounts_class' => class_exists('\\GlpiPlugin\\Accounts\\Account') ? '\\GlpiPlugin\\Accounts\\Account' : null,
+            'hashes_class'   => class_exists('\\GlpiPlugin\\Accounts\\Hash') ? '\\GlpiPlugin\\Accounts\\Hash' : null,
+            'accounts_type_condition' => $typeId > 0 ? ['plugin_accounts_accounttypes_id' => $typeId] : [],
             'item'      => $this,
             'params'    => $options,
             'providers' => $providers,
@@ -298,9 +303,7 @@ class MailAccount extends CommonDBTM
             ])->current();
             $item = $srv + ['status' => 'linked', 'entities_id' => 0, 'domains' => [], 'server_id' => 0];
             if ($row) {
-                $item['server_id'] = (int) $row['id'];
-                $out[] = $item;
-                continue;
+                continue; // déjà importé : n'a rien à faire dans « serveurs à importer »
             }
             try {
                 $d = $provider->getServerDetails($srv['ref']);
@@ -345,11 +348,12 @@ class MailAccount extends CommonDBTM
                 $res['errors'][] = $srv['name'] . ' : ' . $e->getMessage();
                 continue;
             }
-            $entityId = (int) $entityId;
-            $m = self::matchEntity($d['domains'] ?? []);
-            if ($m) {
-                $entityId = $m['entities_id'];
-            } elseif ($entityId <= 0) {
+            $entityId = (int) $entityId; // choix explicite de l'utilisateur, sinon entité du domaine
+            if ($entityId <= 0) {
+                $m = self::matchEntity($d['domains'] ?? []);
+                $entityId = $m ? $m['entities_id'] : 0;
+            }
+            if ($entityId <= 0) {
                 $res['skipped']++;
                 $res['errors'][] = $srv['name'] . ' : entité non déterminée (aucun domaine connu de GLPI) — choisissez une entité.';
                 continue;
@@ -377,6 +381,73 @@ class MailAccount extends CommonDBTM
         }
         $acc->update(['id' => $id, 'last_sync_at' => date('Y-m-d H:i:s')]);
         return $res;
+    }
+
+    /**
+     * Empreinte (clé de chiffrement du plugin Accounts) applicable à une entité.
+     * On parcourt la hiérarchie de l'entité en partant du niveau le plus haut : la première
+     * empreinte applicable (de l'entité elle-même, ou récursive d'un ancêtre) est retenue ;
+     * à défaut, l'empreinte par défaut de la fiche de l'hébergeur.
+     */
+    public function resolveHashId(int $entityId): int
+    {
+        global $DB;
+        if ($DB->tableExists('glpi_plugin_accounts_hashes') && $entityId >= 0) {
+            $ids = array_values(getAncestorsOf('glpi_entities', $entityId));
+            $ids[] = $entityId;
+            $ids = array_values(array_unique(array_map('intval', $ids)));
+            $levels = [];
+            foreach ($DB->request(['SELECT' => ['id', 'level'], 'FROM' => 'glpi_entities', 'WHERE' => ['id' => $ids], 'ORDER' => 'level ASC']) as $e) {
+                $levels[] = (int) $e['id'];
+            }
+            foreach ($levels as $eid) {
+                $crit = ['entities_id' => $eid];
+                if ($eid !== $entityId) {
+                    $crit['is_recursive'] = 1;
+                }
+                $h = $DB->request(['FROM' => 'glpi_plugin_accounts_hashes', 'WHERE' => $crit, 'ORDER' => 'id ASC', 'LIMIT' => 1])->current();
+                if ($h) {
+                    return (int) $h['id'];
+                }
+            }
+        }
+        return (int) ($this->fields['contact_hashes_id'] ?? 0);
+    }
+
+    /** Compte (plugin Accounts) d'un contact de l'hébergeur ; créé s'il n'existe pas. */
+    public function resolveContactAccount(string $identity, int $entityId): int
+    {
+        global $DB;
+        $identity = trim($identity);
+        if ($identity === '' || !$DB->tableExists('glpi_plugin_accounts_accounts')) {
+            return 0;
+        }
+        $row = $DB->request(['FROM' => 'glpi_plugin_accounts_accounts', 'WHERE' => ['name' => $identity, 'is_deleted' => 0]])->current();
+        if ($row) {
+            return (int) $row['id'];
+        }
+        $class = '\\GlpiPlugin\\Accounts\\Account';
+        if (!class_exists($class)) {
+            return 0;
+        }
+        $state = $DB->request(['FROM' => 'glpi_plugin_accounts_accountstates', 'WHERE' => ['name' => 'Actif']])->current();
+        $add = [
+            'name'                             => $identity,
+            'entities_id'                      => $entityId,
+            'comment'                          => 'Créé automatiquement depuis les contacts de l\'hébergeur (Mail Manager)',
+            'plugin_accounts_accountstates_id' => $state ? (int) $state['id'] : 0,
+            'plugin_accounts_accounttypes_id'  => Config::getSupplierAccountTypeId(),
+        ];
+        $hash = $this->resolveHashId($entityId);
+        if ($hash > 0 && $DB->fieldExists('glpi_plugin_accounts_accounts', 'plugin_accounts_hashes_id')) {
+            $add['plugin_accounts_hashes_id'] = $hash;
+        }
+        try {
+            $acc = new $class();
+            return (int) $acc->add($add);
+        } catch (\Throwable $e) {
+            return 0;
+        }
     }
 
     /** Synchronisation rapide : met à jour les serveurs déjà importés. */
