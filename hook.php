@@ -295,6 +295,7 @@ function plugin_mailmanager_install(): bool
         'bill_renewal_months'   => 'INT NOT NULL DEFAULT 12',
         'bill_notice_months'    => 'INT NOT NULL DEFAULT 1',
         'provider_state'        => "VARCHAR(50) NOT NULL DEFAULT ''",
+        'provider_iam_state'    => "VARCHAR(50) NOT NULL DEFAULT ''",
         'spam_check_dkim'       => 'TINYINT(1) NOT NULL DEFAULT 0',
         'spam_check_spf'        => 'TINYINT(1) NOT NULL DEFAULT 0',
         'spam_delete_spam'      => 'TINYINT(1) NOT NULL DEFAULT 0',

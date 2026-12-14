@@ -213,7 +213,7 @@ class OvhMailProvider implements MailProviderInterface
 
         $rawState = (string) ($svc['state'] ?? $svc['status'] ?? '');
         $state  = strtolower($rawState);
-        $active = $state === '' ? true : in_array($state, ['ok', 'active', 'actif', 'enabled'], true);
+        $active = $state === '' ? true : in_array($state, ['ok'], true);
 
         $expiration = (string) ($raw['serviceInfos']['expiration'] ?? '');
         // Adresse du serveur : « hostname » + « domain » de /email/mxplan/{service}
@@ -242,6 +242,7 @@ class OvhMailProvider implements MailProviderInterface
         return [
             'tech_name'  => $id,
             'state'      => $rawState,
+            'iam_state'  => (string) (is_array($svc['iam'] ?? null) ? ($svc['iam']['state'] ?? '') : ''),
             'weburl'     => $weburl,
             'spam'       => [
                 'check_dkim'   => !empty($spamCfg['checkDKIM']),

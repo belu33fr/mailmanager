@@ -187,7 +187,7 @@ class MailServer extends CommonDBTM
             'id'       => 14,
             'table'    => self::getTable(),
             'field'    => 'is_active',
-            'name'     => __('Actif', 'mailmanager'),
+            'name'     => __('Activé', 'mailmanager'),
             'datatype' => 'bool',
             'massiveaction' => true,
         ];
@@ -490,7 +490,6 @@ class MailServer extends CommonDBTM
         if (!empty($d['fqdn'])) {
             $in['fqdn'] = (string) $d['fqdn'];
         }
-        $in['is_active'] = !empty($d['active']) ? 1 : 0;
 
         $in['sec_complexity']        = !empty($sec['complexity']) ? 1 : 0;
         $in['sec_min_length']        = (int) ($sec['min_length'] ?? 0);
@@ -513,7 +512,8 @@ class MailServer extends CommonDBTM
             $in['bill_renewal_date'] = (string) $d['expiration'];
         }
 
-        $in['provider_state'] = (string) ($d['state'] ?? '');
+        $in['provider_state']     = (string) ($d['state'] ?? '');
+        $in['provider_iam_state'] = (string) ($d['iam_state'] ?? '');
         $spam = $d['spam'] ?? [];
         foreach (['check_dkim', 'check_spf', 'delete_spam', 'delete_virus', 'put_in_junk', 'tag_spam', 'tag_virus'] as $k) {
             $in['spam_' . $k] = !empty($spam[$k]) ? 1 : 0;

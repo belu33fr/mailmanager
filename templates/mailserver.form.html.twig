@@ -19,13 +19,18 @@
     'helper': __('Identifiant du service chez l\'hébergeur (non modifiable pour un serveur synchronisé). Il sert à le retrouver avec certitude.', 'mailmanager')
 }) }}
 
-{{ fields.dropdownYesNo('is_active', item.fields['is_active'] ?? 1, __('Actif', 'mailmanager'), {
-    'helper': __('Le serveur est-il en service ? Fourni par l\'hébergeur lors de la synchronisation.', 'mailmanager')
+{{ fields.dropdownYesNo('is_active', item.fields['is_active'] ?? 1, __('Activé', 'mailmanager'), {
+    'helper': __('Si « Non », le serveur est exclu des traitements automatiques de GLPI. Réglage local, jamais modifié par la synchronisation.', 'mailmanager')
 }) }}
 
-{{ fields.textField('provider_state', item.fields['provider_state'] ?? '', __('État du serveur', 'mailmanager'), {
-    'disabled': item.fields['mailaccounts_id'] > 0,
-    'helper': __('État brut du service chez l\'hébergeur (ex. ok). Mis à jour à chaque synchronisation.', 'mailmanager')
+{{ fields.textField('provider_iam_state', item.fields['provider_iam_state'] ?? '', __('État', 'mailmanager'), {
+    'disabled': true,
+    'helper': __('État de la ressource chez l\'hébergeur (OVH : iam.state = EXPIRED, IN_CREATION, OK ou SUSPENDED). Mis à jour à chaque synchronisation.', 'mailmanager')
+}) }}
+
+{{ fields.textField('provider_state', item.fields['provider_state'] ?? '', __('État du service', 'mailmanager'), {
+    'disabled': true,
+    'helper': __('État du service chez l\'hébergeur (OVH : state = creating, deleting, inMaintenance, ok, reopening, suspended ou suspending). Mis à jour à chaque synchronisation.', 'mailmanager')
 }) }}
 
 {% if item.fields['mailaccounts_id'] > 0 %}

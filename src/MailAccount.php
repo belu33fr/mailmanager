@@ -385,7 +385,7 @@ class MailAccount extends CommonDBTM
 
     /**
      * Empreinte (clé de chiffrement du plugin Accounts) applicable à une entité.
-     * On parcourt la hiérarchie de l'entité en partant du niveau le plus haut : la première
+     * On remonte la hiérarchie en partant de l'entité du serveur (la plus proche d'abord) : la première
      * empreinte applicable (de l'entité elle-même, ou récursive d'un ancêtre) est retenue ;
      * à défaut, l'empreinte par défaut de la fiche de l'hébergeur.
      */
@@ -397,7 +397,7 @@ class MailAccount extends CommonDBTM
             $ids[] = $entityId;
             $ids = array_values(array_unique(array_map('intval', $ids)));
             $levels = [];
-            foreach ($DB->request(['SELECT' => ['id', 'level'], 'FROM' => 'glpi_entities', 'WHERE' => ['id' => $ids], 'ORDER' => 'level ASC']) as $e) {
+            foreach ($DB->request(['SELECT' => ['id', 'level'], 'FROM' => 'glpi_entities', 'WHERE' => ['id' => $ids], 'ORDER' => 'level DESC']) as $e) {
                 $levels[] = (int) $e['id'];
             }
             foreach ($levels as $eid) {
