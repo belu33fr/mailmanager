@@ -230,6 +230,19 @@ class OvhMailProvider implements MailProviderInterface
         $weburl = trim((string) ($svc['webUrl'] ?? $svc['weburl'] ?? $this->firstString($flat, ['/weburl/i'])));
         $spamCfg = is_array($svc['spamAndVirusConfiguration'] ?? null) ? $svc['spamAndVirusConfiguration'] : [];
         $si = is_array($raw['serviceInfos'] ?? null) ? $raw['serviceInfos'] : [];
+        // Les contacts ne sont pas rattachés au service mxplan : on les cherche sur le domaine principal du serveur
+        // (/email/domain/{domaine}/serviceInfos, puis /domain/{domaine}/serviceInfos).
+        if (empty($si['contactAdmin']) && $dom !== '') {
+            foreach (['/email/domain/' . rawurlencode($dom) . '/serviceInfos', '/domain/' . rawurlencode($dom) . '/serviceInfos'] as $path) {
+                $di = $this->tryGet($path);
+                if (is_array($di) && !empty($di['contactAdmin'])) {
+                    $raw['contactsFrom'] = $path;
+                    $raw['domainServiceInfos'] = $di;
+                    $si = $di;
+                    break;
+                }
+            }
+        }
 
         $num = fn(array $patterns) => $this->firstNumber($flat, $patterns);
         $cap = [
